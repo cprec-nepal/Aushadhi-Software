@@ -65,6 +65,10 @@ Create a Google spreadsheet and a service account with access to it. Set `GOOGLE
 
 Google API quotas and sheet size limits apply. Keep the spreadsheet private and use access reviews/retention policies. Sheets append requests are not a transactional ledger and mirror retries can produce duplicate keys if the network fails after the append succeeded; de-duplicate by `mirror_key` during downstream reporting.
 
+### Generate reporting tabs with Apps Script
+
+`Code.gs` in the repository is a bound Google Apps Script report generator. Create/open the spreadsheet used for `GOOGLE_SHEETS_ID`, choose **Extensions → Apps Script**, paste the contents of `Code.gs` into the project, save, then reload the spreadsheet and choose **Aushadhi Reports → Generate / refresh report tabs**. Authorize the script when prompted. It reads the latest complete snapshot per facility from `AushadhiSync`, deduplicates mirror retries, and rebuilds `Dashboard`, `Facility Register`, `Medicine Stock`, `Batch Register`, `Transactions`, `Requisitions`, `Bills`, and `Read Me`. It never edits `AushadhiSync`; report tabs are cleared and regenerated on each run. The Bills report intentionally omits patient names, phones, and references. Keep the workbook private and only share with authorized staff.
+
 ## Offline and privacy caveats
 
 The offline grant is signed and the client verifies it with the public key cached from `/api/config`. A 30-day grant is an explicit maximum revocation delay, not immediate revocation. The app's business data is currently kept in browser localStorage, which is not encrypted and is accessible to anyone using that browser profile. Install only on managed facility devices, use OS disk encryption and screen locks, avoid identified patient records, and clear browser data safely when a device changes hands. A hardened deployment still needs encrypted IndexedDB, device key management, backup/recovery, audited operational procedures, HTTPS, tested restore, and a conflict reconciliation UI.
