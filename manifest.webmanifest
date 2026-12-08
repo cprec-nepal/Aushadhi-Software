@@ -1,0 +1,13 @@
+{
+  "name": "Aushadhi — Medicine Logistics",
+  "short_name": "Aushadhi",
+  "description": "Offline-first essential medicine stock tracking for public health facilities.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f7f8f4",
+  "theme_color": "#f7f8f4",
+  "icons": [
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}
