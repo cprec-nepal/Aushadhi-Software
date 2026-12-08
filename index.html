@@ -30,6 +30,7 @@
         <a href="#transactions" class="nav-link" data-view="transactions"><span class="nav-icon">↕</span>Transactions</a>
         <a href="#billing" class="nav-link" data-view="billing"><span class="nav-icon">＄</span>Billing & checkout</a>
         <a href="#requisitions" class="nav-link" data-view="requisitions"><span class="nav-icon">⇧</span>Requisitions<span class="nav-dot" id="reqNavDot"></span></a>
+        <a href="#admin" class="nav-link" data-view="admin" id="adminNav" hidden><span class="nav-icon">⚙</span>Administration</a>
         <span class="nav-caption nav-caption-spaced">INSIGHTS</span>
         <a href="#reports" class="nav-link" data-view="reports"><span class="nav-icon">▥</span>Reports & exports</a>
       </nav>
@@ -95,6 +96,19 @@
             </section>
           </div>
           <section class="panel bill-history"><div class="panel-heading"><div><h2>Recent bills</h2><p>Locally saved checkout receipts</p></div><button class="button button-light" id="exportBills">↓ Export bills</button></div><div class="table-wrap"><table><thead><tr><th>BILL NO.</th><th>DATE & TIME</th><th>PATIENT / REF.</th><th>ITEMS</th><th>DISCOUNT</th><th>VAT</th><th>TOTAL</th><th>PAYMENT</th><th></th></tr></thead><tbody id="billHistoryRows"></tbody></table></div></section>
+          <footer class="page-footer"><span>© 2026 Aushadhi · CPREC Nepal</span><span><i class="dot green"></i> All changes saved on this device</span><span>v1.0.0 <b>·</b> Open source</span></footer>
+        </div>
+        <div class="view" id="view-admin">
+          <div class="page-heading"><div><div class="date-line">ACCESS & FACILITY CONTROL</div><h1>Administration</h1><p class="subtitle">Manage facility membership, invitations, accounts, and premium facility access.</p></div><span class="mini-tag soft" id="adminRoleTag">ADMIN ACCESS</span></div>
+          <div class="admin-warning"><span>ⓘ</span><p>Changes to access take effect for online requests immediately. Devices offline may keep a valid signed offline grant for up to 30 days.</p></div>
+          <div class="admin-layout" id="facilityAdminPanel"><section class="panel admin-panel"><div class="panel-heading"><div><h2>Facility members</h2><p id="adminFacilityLabel">Current facility access</p></div><button class="button button-light" id="refreshMembers">↻ Refresh</button></div><div class="table-wrap"><table><thead><tr><th>USER</th><th>ROLE</th><th>STATUS</th><th>ACCESS</th></tr></thead><tbody id="memberRows"><tr><td colspan="4" class="empty-cell">Sign in as facility owner/admin to manage members.</td></tr></tbody></table></div></section>
+            <section class="panel admin-panel invite-panel"><div class="panel-heading"><div><h2>Invite staff</h2><p>Link is valid for seven days; share it securely.</p></div></div><form id="inviteForm" class="invite-form"><label class="form-field"><span>Email address</span><input id="inviteEmail" type="email" required placeholder="staff@example.org"></label><label class="form-field"><span>Facility role</span><select id="inviteRole"><option value="storekeeper">Store keeper</option><option value="pharmacist">Pharmacist</option><option value="viewer">Viewer</option><option value="admin">Facility admin</option></select></label><button class="button button-primary" type="submit">Create invitation</button></form><div class="invite-result" id="inviteResult" hidden></div></section>
+          </div>
+          <section class="admin-global" id="platformAdminPanel" hidden><div class="panel admin-panel"><div class="panel-heading"><div><h2>Platform users</h2><p>Block or restore account-wide access.</p></div><label class="search-field admin-search"><span>⌕</span><input id="adminUserSearch" type="search" placeholder="Search email or name" aria-label="Search platform users"></label></div><div class="table-wrap"><table><thead><tr><th>USER</th><th>ROLE</th><th>FACILITIES</th><th>STATUS</th><th>ACCOUNT CONTROL</th></tr></thead><tbody id="platformUserRows"><tr><td colspan="5" class="empty-cell">Loading users…</td></tr></tbody></table></div></div>
+            <div class="panel admin-panel"><div class="panel-heading"><div><h2>Licensed facilities</h2><p>Plan, licence expiry and account access.</p></div></div><div class="table-wrap"><table><thead><tr><th>FACILITY</th><th>DISTRICT</th><th>PLAN</th><th>LICENCE EXPIRES</th><th>MEMBERS</th><th>ACCESS</th><th>CONTROL</th></tr></thead><tbody id="platformFacilityRows"><tr><td colspan="7" class="empty-cell">Loading facilities…</td></tr></tbody></table></div></div>
+            <div class="panel admin-panel"><div class="panel-heading"><div><h2>Google Sheets mirror</h2><p>Queue status for the reporting backup.</p></div><button class="button button-light" id="refreshSheets">↻ Check status</button></div><div class="sheets-status" id="sheetsStatus">Status not loaded.</div></div>
+          </section>
+          <div class="admin-error" id="adminError" role="alert"></div>
           <footer class="page-footer"><span>© 2026 Aushadhi · CPREC Nepal</span><span><i class="dot green"></i> All changes saved on this device</span><span>v1.0.0 <b>·</b> Open source</span></footer>
         </div>
         <div class="view" id="view-reports">

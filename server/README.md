@@ -10,10 +10,12 @@ The browser demo previously stored facility data only in `localStorage`. This AP
 - `GET /api/auth/me`, `POST /api/auth/password`: session validation and password change.
 - `POST /api/auth/offline-verify`: online validation helper; offline app tickets are locally signature-verifiable with the published public key.
 - `GET/PUT /api/facilities/:facilityId/snapshot`: facility-scoped snapshot sync with optimistic `If-Match` revisions. Conflicts return HTTP 409.
-- `GET/POST /api/facilities/:facilityId/members` and `PATCH .../members/:userId`: facility owner/admin access management.
-- `PATCH /api/admin/users/:userId` and `PATCH /api/admin/facilities/:facilityId`: platform-admin account/facility block-unblock and plan/license dates.
+- `GET/POST /api/facilities/:facilityId/members`, `PATCH .../members/:userId`, and `POST /api/facilities/:facilityId/invitations`: facility owner/admin membership, role, block/restore and invitation management. Ownership cannot be changed through the membership route.
+- `GET /api/admin/users?q=...`, `PATCH /api/admin/users/:userId`, `GET /api/admin/facilities`, and `PATCH /api/admin/facilities/:facilityId`: platform-admin directory, account block/restore, facility block/restore, plan and licence-expiry controls.
 - `GET /api/admin/sheets-status`: mirror queue health for a platform admin.
 - `GET /api/health`, `GET /api/config`: health and non-secret browser auth configuration.
+
+The Administration view is shown to signed-in online platform admins and facility owners/admins. Facility membership controls remain facility-scoped; platform-admin controls require the `platform_admin` system role. Offline sessions do not expose administration because changes require server-side authorization.
 
 Passwords are bcrypt-hashed. Online access tokens expire after 15 minutes and each API request re-checks user and facility membership status. Offline tickets use the configured asymmetric private key and are limited to 30 days. Blocking an account or membership takes effect on its next online API request; a disconnected device cannot learn about a block until it reconnects or the local ticket expires. Snapshot edits made offline are queued locally and only uploaded if the remote revision is unchanged. Conflicts are surfaced, never last-write-wins merged.
 
@@ -55,7 +57,7 @@ Set `OFFLINE_PRIVATE_KEY` and `OFFLINE_PUBLIC_KEY` to the PEM content in `.env` 
 
 Set `ALLOW_SELF_SIGNUP=true` only during controlled bootstrap if users should create the first owner account and facility. Turn it off again for invite-only operation. Configure a Google OAuth **Web application** client and its authorized origins in Google Cloud; set the matching client ID in `GOOGLE_CLIENT_ID`. The browser login offers Google sign-in when configured. Facility owners/admins can invite staff through `POST /api/facilities/:facilityId/invitations`; set `PUBLIC_APP_URL` to create a seven-day invite link. The link recipient can create an email/password account or accept with Google sign-in. Existing accounts can be added via the members endpoint. Promote the initial platform administrator through a controlled database operation after verifying the operator identity, for example `UPDATE users SET system_role='platform_admin' WHERE email='verified-admin@example.org';` in a secure SQL session; do not expose public admin signup.
 
-Invite links are returned to the admin once and are not emailed by the starter. Share them through an approved secure channel. This starter does not deliver password-reset emails, invitation emails, or a dedicated administrator UI. Account recovery workflows must be integrated with a trusted mail provider before production rollout.
+Invite links are returned to the admin once in the Administration view and are not emailed by the starter. Share them through an approved secure channel. This starter does not deliver password-reset emails or invitation emails. Account recovery workflows must be integrated with a trusted mail provider before production rollout.
 
 ## Google Sheets mirror
 
@@ -67,7 +69,7 @@ Google API quotas and sheet size limits apply. Keep the spreadsheet private and 
 
 The offline grant is signed and the client verifies it with the public key cached from `/api/config`. A 30-day grant is an explicit maximum revocation delay, not immediate revocation. The app's business data is currently kept in browser localStorage, which is not encrypted and is accessible to anyone using that browser profile. Install only on managed facility devices, use OS disk encryption and screen locks, avoid identified patient records, and clear browser data safely when a device changes hands. A hardened deployment still needs encrypted IndexedDB, device key management, backup/recovery, audited operational procedures, HTTPS, tested restore, and a conflict reconciliation UI.
 
-The online snapshot API is implemented, but this starter does not yet supply a full organization admin console or robust field-level merge for concurrent offline changes. Test account provisioning, role enforcement, backups, Sheets mirror recovery, and facility data reconciliation in a staging deployment before using operational or patient information.
+The online snapshot API is implemented, but this starter does not yet supply a full organization IAM console or robust field-level merge for concurrent offline changes. Test account provisioning, role enforcement, backups, Sheets mirror recovery, and facility data reconciliation in a staging deployment before using operational or patient information.
 
 ## Tests
 
