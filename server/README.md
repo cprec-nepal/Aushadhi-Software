@@ -1,0 +1,66 @@
+# Aushadhi API and account setup
+
+The browser demo previously stored facility data only in `localStorage`. This API adds a real online service foundation: PostgreSQL is authoritative; Google Sheets receives an append-only reporting/backup mirror. Google Sheets is deliberately not the transaction source of truth because concurrent inventory writes need database transactions and revision checks.
+
+## Services and capabilities
+
+- `POST /api/auth/login`: email/password login.
+- `POST /api/auth/google`: accepts a Google Identity Services ID token.
+- `POST /api/auth/register`: optional first-owner/facility registration; disabled unless `ALLOW_SELF_SIGNUP=true`.
+- `GET /api/auth/me`, `POST /api/auth/password`: session validation and password change.
+- `POST /api/auth/offline-verify`: online validation helper; offline app tickets are locally signature-verifiable with the published public key.
+- `GET/PUT /api/facilities/:facilityId/snapshot`: facility-scoped snapshot sync with optimistic `If-Match` revisions. Conflicts return HTTP 409.
+- `GET/POST /api/facilities/:facilityId/members` and `PATCH .../members/:userId`: facility owner/admin access management.
+- `PATCH /api/admin/users/:userId` and `PATCH /api/admin/facilities/:facilityId`: platform-admin account/facility block-unblock and plan/license dates.
+- `GET /api/admin/sheets-status`: mirror queue health for a platform admin.
+- `GET /api/health`, `GET /api/config`: health and non-secret browser auth configuration.
+
+Passwords are bcrypt-hashed. Online access tokens expire after 15 minutes and each API request re-checks user and facility membership status. Offline tickets use the configured asymmetric private key and are limited to 30 days. Blocking an account or membership takes effect on its next online API request; a disconnected device cannot learn about a block until it reconnects or the local ticket expires. Snapshot edits made offline are queued locally and only uploaded if the remote revision is unchanged. Conflicts are surfaced, never last-write-wins merged.
+
+## Local setup
+
+Requires Node.js 22+ and PostgreSQL 14+.
+
+```sh
+cd server
+cp .env.example .env
+# Edit DATABASE_URL, JWT_SECRET, and offline signing keys.
+npm ci
+npm run db:migrate
+npm start
+```
+
+For local signing keys:
+
+```sh
+openssl rand -base64 48
+openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out offline-private.pem
+openssl pkey -in offline-private.pem -pubout -out offline-public.pem
+```
+
+Set `OFFLINE_PRIVATE_KEY` and `OFFLINE_PUBLIC_KEY` to the PEM content in `.env` (replace newlines with literal `\n`). Keep the private key secret and back it up securely. Set `AUTH_REQUIRED=true` in the server environment. The app must be served from this Node server or a same-origin HTTPS reverse proxy so `/api` requests reach it. Never expose the database or service-account private key to the browser.
+
+## Email/password and Google sign-in
+
+Set `ALLOW_SELF_SIGNUP=true` only during controlled bootstrap if users should create the first owner account and facility. Turn it off again for invite-only operation. Configure a Google OAuth **Web application** client and its authorized origins in Google Cloud; set the matching client ID in `GOOGLE_CLIENT_ID`. The browser login offers Google sign-in when configured. Facility owners/admins can invite staff through `POST /api/facilities/:facilityId/invitations`; set `PUBLIC_APP_URL` to create a seven-day invite link. The link recipient can create an email/password account or accept with Google sign-in. Existing accounts can be added via the members endpoint. Promote the initial platform administrator through a controlled database operation after verifying the operator identity, for example `UPDATE users SET system_role='platform_admin' WHERE email='verified-admin@example.org';` in a secure SQL session; do not expose public admin signup.
+
+Invite links are returned to the admin once and are not emailed by the starter. Share them through an approved secure channel. This starter does not deliver password-reset emails, invitation emails, or a dedicated administrator UI. Account recovery workflows must be integrated with a trusted mail provider before production rollout.
+
+## Google Sheets mirror
+
+Create a Google spreadsheet and a service account with access to it. Set `GOOGLE_SHEETS_ID` and `GOOGLE_SERVICE_ACCOUNT_JSON` on the server. The service account key stays server-side. The API creates the `AushadhiSync` sheet tab and a header row, then mirrors every committed snapshot revision through a retrying Postgres outbox. Rows include a deterministic `outbox-<id>-<chunk>` key; large JSON snapshots are split into chunks. Reassemble a snapshot by facility ID and revision, sorting chunks and joining their payload cells. Restrict spreadsheet sharing to authorized staff; this mirror contains facility operational data. The database remains authoritative if the sheet is unavailable.
+
+Google API quotas and sheet size limits apply. Keep the spreadsheet private and use access reviews/retention policies. Sheets append requests are not a transactional ledger and mirror retries can produce duplicate keys if the network fails after the append succeeded; de-duplicate by `mirror_key` during downstream reporting.
+
+## Offline and privacy caveats
+
+The offline grant is signed and the client verifies it with the public key cached from `/api/config`. A 30-day grant is an explicit maximum revocation delay, not immediate revocation. The app's business data is currently kept in browser localStorage, which is not encrypted and is accessible to anyone using that browser profile. Install only on managed facility devices, use OS disk encryption and screen locks, avoid identified patient records, and clear browser data safely when a device changes hands. A hardened deployment still needs encrypted IndexedDB, device key management, backup/recovery, audited operational procedures, HTTPS, tested restore, and a conflict reconciliation UI.
+
+The online snapshot API is implemented, but this starter does not yet supply a full organization admin console or robust field-level merge for concurrent offline changes. Test account provisioning, role enforcement, backups, Sheets mirror recovery, and facility data reconciliation in a staging deployment before using operational or patient information.
+
+## Tests
+
+```sh
+npm test
+npm audit --omit=dev
+```
