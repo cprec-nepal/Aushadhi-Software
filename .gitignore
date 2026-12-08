@@ -1,0 +1,11 @@
+# Local credentials and environment files
+.env
+.env.*
+!.env.example
+**/.env
+**/.env.*
+!**/.env.example
+
+# Dependencies and local runtime data
+**/node_modules/
+*.log

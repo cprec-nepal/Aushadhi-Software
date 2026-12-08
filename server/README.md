@@ -19,16 +19,27 @@ Passwords are bcrypt-hashed. Online access tokens expire after 15 minutes and ea
 
 ## Local setup
 
-Requires Node.js 22+ and PostgreSQL 14+.
+### Docker Compose (recommended for a reproducible pilot)
+
+Requires Docker Engine and the Compose plugin. The compose stack runs PostgreSQL privately, waits for its health check, applies the idempotent schema migration, then serves the app/API on port 3000.
 
 ```sh
-cd server
 cp .env.example .env
-# Edit DATABASE_URL, JWT_SECRET, and offline signing keys.
-npm ci
-npm run db:migrate
-npm start
+# Generate strong secrets and replace every CHANGE_ME value before starting.
+openssl rand -base64 48
+openssl rand -hex 32  # PostgreSQL password, URL-safe for DATABASE_URL
+openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out offline-private.pem
+openssl pkey -in offline-private.pem -pubout -out offline-public.pem
+# Encode PEM contents with literal \\n between lines in .env; see below.
+docker compose up --build -d
 ```
+
+For localhost-only use, `PUBLIC_APP_URL` and `CORS_ORIGINS` may use `http://localhost:3000`. For a deployed facility service, put the app behind an HTTPS reverse proxy, set both values to its exact HTTPS origin, and do not expose PostgreSQL publicly. Use private deployment secrets rather than committing `.env`. `ALLOW_SELF_SIGNUP=true` is for controlled initial owner bootstrap only; turn it off after creating the owner, then invite staff. The first owner can be created at the sign-in screen.
+
+### Run the API directly
+
+Requires Node.js 22+ and PostgreSQL 14+. Copy `server/.env.example` to `server/.env`, configure it, run `npm ci`, `npm run db:migrate`, and `npm start`. Set `DATABASE_SSL=true` when connecting to a managed PostgreSQL service that requires TLS (and verify its CA rather than disabling certificate checks). The static app must be served from the same origin as the API.
+
 
 For local signing keys:
 

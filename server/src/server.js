@@ -18,7 +18,7 @@ const port = Number(process.env.PORT || 3000);
 const jwtSecret = process.env.JWT_SECRET || '';
 const offlinePrivateKey = (process.env.OFFLINE_PRIVATE_KEY || '').replace(/\\n/g, '\n');
 const offlinePublicKey = (process.env.OFFLINE_PUBLIC_KEY || '').replace(/\\n/g, '\n');
-const pool = process.env.DATABASE_URL ? new Pool({ connectionString: process.env.DATABASE_URL, ssl: process.env.NODE_ENV === 'production' ? { rejectUnauthorized: true } : undefined }) : null;
+const pool = process.env.DATABASE_URL ? new Pool({ connectionString: process.env.DATABASE_URL, ssl: process.env.DATABASE_SSL==='true' ? { rejectUnauthorized: process.env.DATABASE_SSL_REJECT_UNAUTHORIZED!=='false' } : process.env.DATABASE_SSL==='false' ? false : undefined }) : null;
 const oauthClient = new OAuth2Client(process.env.GOOGLE_CLIENT_ID || undefined);
 const googleScopes = ['https://www.googleapis.com/auth/spreadsheets'];
 const allowedOrigins = (process.env.CORS_ORIGINS || '').split(',').map(x => x.trim()).filter(Boolean);
@@ -112,7 +112,7 @@ function splitSheetsPayload(text,maxUnits=30000){const chunks=[];let chunk='',si
 async function drainSheetsOutbox(){if(syncing||!pool)return;let sheets;try{sheets=await sheetsClient();if(!sheets)return;}catch(e){console.error('Google Sheets configuration error:',e.message);return;}syncing=true;try{const batch=await pool.query(`SELECT o.id,o.facility_id,o.revision,o.payload,o.created_at,f.name FROM sheet_outbox o JOIN facilities f ON f.id=o.facility_id WHERE o.delivered_at IS NULL ORDER BY o.id LIMIT 10`);for(const row of batch.rows){try{const encoded=JSON.stringify(row.payload),chunks=splitSheetsPayload(encoded),values=chunks.map((chunk,index)=>[`outbox-${row.id}-${index+1}`,row.facility_id,row.name,row.revision,row.created_at.toISOString(),`${index+1}/${chunks.length}`,chunk]);await sheets.spreadsheets.values.append({spreadsheetId:process.env.GOOGLE_SHEETS_ID,range:'AushadhiSync!A:G',valueInputOption:'RAW',insertDataOption:'INSERT_ROWS',requestBody:{values}});await pool.query('UPDATE sheet_outbox SET delivered_at=NOW(),attempts=attempts+1,last_error=NULL WHERE id=$1',[row.id]);}catch(error){await pool.query('UPDATE sheet_outbox SET attempts=attempts+1,last_error=$2 WHERE id=$1',[row.id,String(error.message).slice(0,500)]);console.error('Sheets mirror retry scheduled:',error.message);break;}}}finally{syncing=false;}}
 app.get('/api/admin/sheets-status',poolRequired,authConfigured,loadUserAuth,async(req,res,next)=>{try{if(req.user.systemRole!=='platform_admin')return res.status(403).json({error:'Platform administrator role required.'});const r=await pool.query(`SELECT COUNT(*) FILTER(WHERE delivered_at IS NULL)::int AS pending,COUNT(*) FILTER(WHERE delivered_at IS NOT NULL)::int AS delivered,MAX(last_error) FILTER(WHERE delivered_at IS NULL) AS last_error FROM sheet_outbox`);res.json({configured:!!(process.env.GOOGLE_SHEETS_ID&&process.env.GOOGLE_SERVICE_ACCOUNT_JSON),...r.rows[0]});}catch(e){next(e);}});
 
-const staticRoot=path.resolve(__dirname,'../../');
+const staticRoot=path.resolve(process.env.STATIC_ROOT||path.resolve(__dirname,'../../'));
 app.use('/server',(_req,res)=>res.status(404).end());
 app.use(express.static(staticRoot,{index:'index.html',extensions:['html'],dotfiles:'ignore'}));
 app.use((err,_req,res,_next)=>{console.error(err.stack||err);if(res.headersSent)return;res.status(err.status||500).json({error:process.env.NODE_ENV==='production'?'The request could not be completed.':String(err.message||'Unexpected server error')});});

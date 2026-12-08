@@ -2,7 +2,9 @@
 
 An offline-first, browser-based prototype for facility medicine stock, batch/expiry tracking, requisitions and reporting, based on the attached CPREC Nepal application brief.
 
-## Run locally
+## Run the demo
+
+This opens the front-end demo without authentication or remote sync. For the PostgreSQL + account-login API stack, use the Docker Compose steps in [`server/README.md`](server/README.md).
 
 Serve the repository over HTTP (service workers do not work from `file://`):
 
