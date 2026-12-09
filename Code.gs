@@ -1,9 +1,9 @@
 /**
  * Aushadhi reporting-sheet generator for a spreadsheet bound Apps Script project.
  *
- * Source of truth: append-only AushadhiSync mirror rows written by the Aushadhi API.
- * This script materializes the newest complete snapshot per facility into report tabs.
- * It intentionally excludes patient names, phones, and references from the Bills tab.
+ * Input: privacy-minimized append-only AushadhiSync report snapshots written by the API.
+ * PostgreSQL remains the system of record. This script materializes the newest complete
+ * snapshot per facility into report tabs and excludes patient and free-text identifiers.
  */
 const AUSHADHI_SHEETS_ = {
   source: 'AushadhiSync',
@@ -27,39 +27,44 @@ function onOpen() {
 /** Run from the Aushadhi Reports menu after the API has written AushadhiSync rows. */
 function generateAushadhiWorkbook() {
   const ui = SpreadsheetApp.getUi();
-  const spreadsheet = SpreadsheetApp.getActiveSpreadsheet();
-  const source = spreadsheet.getSheetByName(AUSHADHI_SHEETS_.source);
-  if (!source) {
-    ui.alert('AushadhiSync was not found. Configure the Aushadhi API Sheets mirror first; it creates this source tab.');
+  const lock = LockService.getDocumentLock();
+  if (!lock.tryLock(10000)) {
+    ui.alert('A report refresh is already running. Please wait a moment and try again.');
     return;
   }
+  try {
+    const spreadsheet = SpreadsheetApp.getActiveSpreadsheet();
+    const source = spreadsheet.getSheetByName(AUSHADHI_SHEETS_.source);
+    if (!source) throw new Error('AushadhiSync was not found. Configure the API Sheets mirror first.');
 
-  const snapshots = readLatestSnapshots_(source);
-  const reportData = buildReportData_(snapshots);
-  writeDashboard_(spreadsheet, reportData, snapshots);
-  writeTable_(spreadsheet, AUSHADHI_SHEETS_.facilities,
-    ['Facility', 'Facility ID', 'Latest revision', 'Latest mirror timestamp'],
-    reportData.facilities);
-  writeTable_(spreadsheet, AUSHADHI_SHEETS_.medicines,
-    ['Facility', 'Facility ID', 'Medicine ID', 'Item code', 'Medicine', 'Form', 'Composition', 'Unit', 'Usable stock', 'Minimum stock', 'Monthly use', 'Cost price (NPR)', 'MRP (NPR)', 'Batch count', 'Stock status'],
-    reportData.medicines);
-  writeTable_(spreadsheet, AUSHADHI_SHEETS_.batches,
-    ['Facility', 'Facility ID', 'Medicine code', 'Medicine', 'Batch number', 'Manufacturer', 'Quantity', 'Unit', 'Received date', 'Expiry date', 'Unit cost (NPR)', 'Batch status'],
-    reportData.batches);
-  writeTable_(spreadsheet, AUSHADHI_SHEETS_.transactions,
-    ['Facility', 'Facility ID', 'Transaction ID', 'Date/time', 'Type', 'Medicine code', 'Medicine', 'Quantity', 'Unit', 'Batch', 'Company', 'Reference', 'Recipient / purpose', 'Notes', 'Recorded by'],
-    reportData.transactions);
-  writeTable_(spreadsheet, AUSHADHI_SHEETS_.requisitions,
-    ['Facility', 'Facility ID', 'Requisition number', 'Date/time', 'Status', 'District', 'Medicine code', 'Medicine', 'Form', 'Composition', 'Stock at request', 'Quantity requested', 'Unit'],
-    reportData.requisitions);
-  writeTable_(spreadsheet, AUSHADHI_SHEETS_.bills,
-    ['Facility', 'Facility ID', 'Bill number', 'Date/time', 'Items (no patient details)', 'Quantity', 'Subtotal (NPR)', 'Discount (NPR)', 'VAT rate (%)', 'VAT (NPR)', 'Bill total (NPR)', 'Payment method'], 
-    reportData.bills);
-  writeReadMe_(spreadsheet);
-  SpreadsheetApp.flush();
-  ui.alert('Aushadhi reports are ready',
-    'Updated report tabs from the latest complete AushadhiSync snapshot for ' + snapshots.length + ' facility/facilities. Patient names, phones, and references are not copied to Bills.',
-    ui.ButtonSet.OK);
+    const snapshots = readLatestSnapshots_(source);
+    if (!snapshots.length) throw new Error('No complete facility snapshots were found. Existing report tabs were left untouched.');
+    const reportData = buildReportData_(snapshots);
+    assertReportSize_(reportData);
+    writeDashboard_(spreadsheet, reportData, snapshots);
+    writeTable_(spreadsheet, AUSHADHI_SHEETS_.facilities,
+      ['Facility', 'Facility ID', 'Latest revision', 'Latest mirror timestamp'], reportData.facilities);
+    writeTable_(spreadsheet, AUSHADHI_SHEETS_.medicines,
+      ['Facility', 'Facility ID', 'Medicine ID', 'Item code', 'Medicine', 'Form', 'Composition', 'Unit', 'Usable stock', 'Minimum stock', 'Monthly use', 'Cost price (NPR)', 'MRP (NPR)', 'Batch count', 'Stock status'], reportData.medicines);
+    writeTable_(spreadsheet, AUSHADHI_SHEETS_.batches,
+      ['Facility', 'Facility ID', 'Medicine code', 'Medicine', 'Batch number', 'Manufacturer', 'Quantity', 'Unit', 'Received date', 'Expiry date', 'Unit cost (NPR)', 'Batch status'], reportData.batches);
+    writeTable_(spreadsheet, AUSHADHI_SHEETS_.transactions,
+      ['Facility', 'Facility ID', 'Transaction ID', 'Date/time', 'Type', 'Medicine code', 'Medicine', 'Quantity', 'Unit', 'Batch', 'Company'], reportData.transactions);
+    writeTable_(spreadsheet, AUSHADHI_SHEETS_.requisitions,
+      ['Facility', 'Facility ID', 'Requisition number', 'Date/time', 'Status', 'District', 'Medicine code', 'Medicine', 'Form', 'Composition', 'Stock at request', 'Quantity requested', 'Unit'], reportData.requisitions);
+    writeTable_(spreadsheet, AUSHADHI_SHEETS_.bills,
+      ['Facility', 'Facility ID', 'Bill number', 'Date/time', 'Items (no patient details)', 'Quantity', 'Subtotal (NPR)', 'Discount (NPR)', 'VAT rate (%)', 'VAT (NPR)', 'Bill total (NPR)', 'Payment method'], reportData.bills);
+    writeReadMe_(spreadsheet);
+    SpreadsheetApp.flush();
+    ui.alert('Aushadhi reports are ready',
+      'Updated report tabs from the latest complete snapshot for ' + snapshots.length + ' facility/facilities. Patient and free-text transaction details are excluded from generated reports.',
+      ui.ButtonSet.OK);
+  } catch (error) {
+    console.error('Aushadhi report refresh failed:', error);
+    ui.alert('Aushadhi report refresh failed', String(error.message || error) + ' Source tab was not modified. Check the report tabs and rerun after correcting the issue.', ui.ButtonSet.OK);
+  } finally {
+    lock.releaseLock();
+  }
 }
 
 /** Deduplicates retries, reassembles chunks, then selects the newest complete revision per facility. */
@@ -114,6 +119,8 @@ function readLatestSnapshots_(sheet) {
     let payload;
     try {
       payload = JSON.parse(indices.map(index => group.chunks[index]).join(''));
+      if (!payload || typeof payload !== 'object' || Array.isArray(payload) ||
+          !Array.isArray(payload.medicines) || !Array.isArray(payload.transactions)) return;
     } catch (error) {
       console.warn('Skipping invalid AushadhiSync revision ' + key + ': ' + error.message);
       return;
@@ -181,8 +188,7 @@ function buildReportData_(snapshots) {
       data.transactions.push([
         facility, snapshot.facilityId, transaction.id || '', transaction.at || '', transaction.type || '',
         medicine.code || '', medicine.name || '', number_(transaction.quantity), medicine.unit || '',
-        transaction.batch || '', transaction.company || '', transaction.reference || '',
-        transaction.recipient || '', transaction.notes || '', transaction.user || ''
+        transaction.batch || '', transaction.company || ''
       ]);
     });
 
@@ -228,6 +234,18 @@ function buildReportData_(snapshots) {
     });
   });
   return data;
+}
+
+function assertReportSize_(data) {
+  const maxRowsPerTab = 100000;
+  const maxCells = 1500000;
+  let cells = 0;
+  Object.keys(data).forEach(key => {
+    if (!Array.isArray(data[key])) return;
+    if (data[key].length > maxRowsPerTab) throw new Error(key + ' report exceeds the safe limit of ' + maxRowsPerTab + ' rows. Use a database reporting pipeline for this volume.');
+    data[key].forEach(row => { cells += row.length; });
+  });
+  if (cells > maxCells) throw new Error('The generated workbook exceeds the safe cell limit. Use a database reporting pipeline for this volume.');
 }
 
 function writeDashboard_(spreadsheet, data, snapshots) {
@@ -282,10 +300,11 @@ function writeReadMe_(spreadsheet) {
   const rows = [
     ['Aushadhi reporting workbook', 'Details'],
     ['Refresh', 'Use Aushadhi Reports → Generate / refresh report tabs.'],
-    ['Data source', 'AushadhiSync append-only mirror. The script selects the latest complete revision for each facility and ignores duplicate mirror keys.'],
+    ['Data source', 'AushadhiSync append-only, privacy-minimized report mirror. The script selects the latest complete revision per facility and ignores duplicate mirror keys. PostgreSQL remains authoritative.'],
     ['Tabs', 'Dashboard, Facility Register, Medicine Stock, Batch Register, Transactions, Requisitions, Bills.'],
-    ['Bills privacy', 'Bills includes item and financial totals but omits patient name, phone, and reference. Do not add identifiable patient information to this shared reporting workbook.'],
+    ['Privacy', 'Generated reports omit patient fields and free-text transaction references. Restrict the entire workbook, including AushadhiSync, because the raw source may contain older snapshots or sensitive operational data.'],
     ['Authority', 'PostgreSQL remains the source of truth. These tabs are reporting views; do not edit them as operational inventory records.'],
+    ['Scale', 'The generator enforces conservative row and cell limits. Use a database reporting pipeline for larger organizations or high-volume facilities.'],
     ['Refresh safety', 'Running the generator clears and rebuilds only the named report tabs. AushadhiSync is read-only.'],
     ['Access control', 'Restrict spreadsheet and Apps Script access to authorized staff; apply retention and backup policies.']
   ];
