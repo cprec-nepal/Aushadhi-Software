@@ -22,9 +22,35 @@ const pool = process.env.DATABASE_URL ? new Pool({ connectionString: process.env
 const oauthClient = new OAuth2Client(process.env.GOOGLE_CLIENT_ID || undefined);
 const googleScopes = ['https://www.googleapis.com/auth/spreadsheets'];
 const allowedOrigins = (process.env.CORS_ORIGINS || '').split(',').map(x => x.trim()).filter(Boolean);
-
-if (process.env.NODE_ENV === 'production' && Buffer.byteLength(jwtSecret) < 32) throw new Error('JWT_SECRET must contain at least 32 bytes in production.');
-if (process.env.NODE_ENV === 'production' && (!offlinePrivateKey.includes('PRIVATE KEY') || !offlinePublicKey.includes('PUBLIC KEY'))) throw new Error('OFFLINE_PRIVATE_KEY and OFFLINE_PUBLIC_KEY are required in production.');
+function validateProductionConfig(env=process.env){
+  if(env.NODE_ENV!=='production')return true;
+  const errors=[];
+  if(Buffer.byteLength(env.JWT_SECRET||'')<32)errors.push('JWT_SECRET must be at least 32 random bytes');
+  if(!env.DATABASE_URL)errors.push('DATABASE_URL is required');
+  if(env.AUTH_REQUIRED!=='true')errors.push('AUTH_REQUIRED must be true');
+  if(env.ALLOW_SELF_SIGNUP==='true')errors.push('ALLOW_SELF_SIGNUP must be false; provision accounts through a controlled process');
+  if(env.DATABASE_SSL!=='true'&&!(env.DATABASE_SSL==='false'&&(()=>{try{return new URL(env.DATABASE_URL).hostname==='db';}catch{return false;}})()))errors.push('DATABASE_SSL must be true except for the private Docker Compose database host db');
+  if(env.DATABASE_SSL_REJECT_UNAUTHORIZED==='false')errors.push('DATABASE_SSL_REJECT_UNAUTHORIZED cannot be false in production');
+  let publicOrigin='';try{const url=new URL(env.PUBLIC_APP_URL||'');if(url.protocol!=='https:')errors.push('PUBLIC_APP_URL must use HTTPS');publicOrigin=url.origin;}catch{errors.push('PUBLIC_APP_URL must be a valid HTTPS URL');}
+  const origins=(env.CORS_ORIGINS||'').split(',').map(x=>x.trim()).filter(Boolean);
+  if(!origins.length||origins.some(origin=>{try{return new URL(origin).protocol!=='https:'||new URL(origin).origin!==origin;}catch{return true;}}))errors.push('CORS_ORIGINS must contain exact HTTPS origins only');
+  if(publicOrigin&&!origins.includes(publicOrigin))errors.push('CORS_ORIGINS must include the PUBLIC_APP_URL origin');
+  try{const privateKey=crypto.createPrivateKey((env.OFFLINE_PRIVATE_KEY||'').replace(/\\n/g,'\n'));const publicKey=crypto.createPublicKey((env.OFFLINE_PUBLIC_KEY||'').replace(/\\n/g,'\n'));const derived=crypto.createPublicKey(privateKey).export({type:'spki',format:'pem'}).replace(/\\s/g,'');const configured=publicKey.export({type:'spki',format:'pem'}).replace(/\\s/g,'');if(privateKey.asymmetricKeyType!=='rsa'||publicKey.asymmetricKeyType!=='rsa'||derived!==configured)errors.push('OFFLINE_PRIVATE_KEY and OFFLINE_PUBLIC_KEY must be a matching RSA key pair');}catch{errors.push('OFFLINE_PRIVATE_KEY and OFFLINE_PUBLIC_KEY must be valid PEM-encoded RSA keys');}
+  if((env.GOOGLE_SHEETS_ID&&!env.GOOGLE_SERVICE_ACCOUNT_JSON)||(!env.GOOGLE_SHEETS_ID&&env.GOOGLE_SERVICE_ACCOUNT_JSON))errors.push('GOOGLE_SHEETS_ID and GOOGLE_SERVICE_ACCOUNT_JSON must either both be set or both be empty');
+  if(env.PATIENT_IDENTIFIERS_ENABLED==='true')errors.push('Patient-identifying checkout is not enabled for production until encrypted storage and privacy controls are implemented');
+  if(errors.length)throw new Error('Production configuration rejected: '+errors.join('; '));
+  return true;
+}
+validateProductionConfig();
+function productionSnapshotPrivacyError(payload,env=process.env){
+  if(env.NODE_ENV!=='production'||!Array.isArray(payload?.bills))return null;
+  for(const bill of payload.bills){
+    if(!bill||typeof bill!=='object')continue;
+    const name=bill.patientName??bill.patient_name,phone=bill.patientPhone??bill.patient_phone;
+    if(String(name||'').trim()||String(phone||'').trim())return 'Patient name and phone storage are disabled in production. Use anonymous or reference-only checkout.';
+  }
+  return null;
+}
 if (!jwtSecret) console.warn('JWT_SECRET is not configured. Authentication endpoints will be unavailable.');
 
 app.disable('x-powered-by');
@@ -39,7 +65,7 @@ const normalizedEmail = value => String(value || '').trim().toLowerCase();
 const safeEqual = (a,b) => { const x=Buffer.from(String(a)); const y=Buffer.from(String(b)); return x.length===y.length&&crypto.timingSafeEqual(x,y); };
 const poolRequired = (_req,res,next) => pool ? next() : res.status(503).json({ error: 'API is not configured. Set DATABASE_URL and run npm run db:migrate.' });
 const authConfigured = (_req,res,next) => jwtSecret ? next() : res.status(503).json({ error: 'Auth is not configured. Set JWT_SECRET.' });
-app.get('/api/config',(_req,res)=>res.json({authRequired:process.env.AUTH_REQUIRED==='true',selfSignup:process.env.ALLOW_SELF_SIGNUP==='true',googleClientId:process.env.GOOGLE_CLIENT_ID||'',offlinePublicKey:offlinePublicKey||''}));
+app.get('/api/config',(_req,res)=>res.json({authRequired:process.env.AUTH_REQUIRED==='true',selfSignup:process.env.ALLOW_SELF_SIGNUP==='true',patientIdentifiersEnabled:process.env.NODE_ENV!=='production'&&process.env.PATIENT_IDENTIFIERS_ENABLED!=='false',googleClientId:process.env.GOOGLE_CLIENT_ID||'',offlinePublicKey:offlinePublicKey||''}));
 app.get('/api/health', async (_req,res) => {
   let database='unconfigured';
   if(pool){try{await pool.query('SELECT 1');database='ok';}catch{database='error';}}
@@ -95,7 +121,7 @@ app.post('/api/auth/offline-verify',authLimiter,authConfigured,(req,res)=>{try{c
 app.get('/api/facilities/:facilityId/snapshot',poolRequired,authConfigured,loadUserAuth,facilityRole(),async(req,res,next)=>{try{const result=await pool.query('SELECT revision,payload,updated_at FROM facility_snapshots WHERE facility_id=$1',[req.params.facilityId]);if(!result.rowCount)return res.json({revision:0,payload:null,updatedAt:null});res.json({revision:Number(result.rows[0].revision),payload:result.rows[0].payload,updatedAt:result.rows[0].updated_at});}catch(e){next(e);}});
 app.put('/api/facilities/:facilityId/snapshot',poolRequired,authConfigured,loadUserAuth,facilityRole('owner','admin','pharmacist','storekeeper'),async(req,res,next)=>{
   const facilityId=req.params.facilityId;const payload=req.body.payload;const expected=Number(req.get('if-match')||req.body.expectedRevision);
-  if(!payload||typeof payload!=='object'||Array.isArray(payload)||JSON.stringify(payload).length>700000)return res.status(400).json({error:'A JSON facility snapshot under 700 KB is required.'});if(!Number.isInteger(expected)||expected<0)return res.status(400).json({error:'Expected revision is required in If-Match or expectedRevision.'});
+  if(!payload||typeof payload!=='object'||Array.isArray(payload)||JSON.stringify(payload).length>700000)return res.status(400).json({error:'A JSON facility snapshot under 700 KB is required.'});const privacyError=productionSnapshotPrivacyError(payload);if(privacyError)return res.status(400).json({error:privacyError});if(!Number.isInteger(expected)||expected<0)return res.status(400).json({error:'Expected revision is required in If-Match or expectedRevision.'});
   const client=await pool.connect();try{await client.query('BEGIN');const current=await client.query('SELECT revision FROM facility_snapshots WHERE facility_id=$1 FOR UPDATE',[facilityId]);const revision=current.rowCount?Number(current.rows[0].revision):0;if(revision!==expected){await client.query('ROLLBACK');return res.status(409).json({error:'Snapshot conflict; pull the latest revision before retrying.',revision});}const next=revision+1;await client.query(`INSERT INTO facility_snapshots(facility_id,revision,payload,updated_by,updated_at) VALUES($1,$2,$3,$4,NOW()) ON CONFLICT(facility_id) DO UPDATE SET revision=EXCLUDED.revision,payload=EXCLUDED.payload,updated_by=EXCLUDED.updated_by,updated_at=NOW()`,[facilityId,next,JSON.stringify(payload),req.user.id]);await client.query(`INSERT INTO sheet_outbox(facility_id,revision,payload) VALUES($1,$2,$3)`,[facilityId,next,JSON.stringify(payload)]);await client.query('COMMIT');res.json({revision:next,updatedAt:new Date().toISOString()});}catch(e){await client.query('ROLLBACK');next(e);}finally{client.release();}
 });
 app.get('/api/facilities/:facilityId/members',poolRequired,authConfigured,loadUserAuth,facilityRole('owner','admin'),async(req,res,next)=>{try{const r=await pool.query(`SELECT u.id,u.email,u.display_name,m.role,m.status,m.created_at FROM memberships m JOIN users u ON u.id=m.user_id WHERE m.facility_id=$1 ORDER BY u.email`,[req.params.facilityId]);res.json({members:r.rows});}catch(e){next(e);}});
@@ -121,6 +147,28 @@ function sanitizeSheetsPayload(payload){
 function splitSheetsPayload(text,maxUnits=30000){ const chunks=[];let chunk='',size=0;for(const char of text){if(size+char.length>maxUnits){chunks.push(chunk);chunk='';size=0;}chunk+=char;size+=char.length;}if(chunk||!chunks.length)chunks.push(chunk);return chunks;}
 async function drainSheetsOutbox(){if(syncing||!pool)return;let sheets;try{sheets=await sheetsClient();if(!sheets)return;}catch(e){console.error('Google Sheets configuration error:',e.message);return;}syncing=true;try{const batch=await pool.query(`SELECT o.id,o.facility_id,o.revision,o.payload,o.created_at,f.name FROM sheet_outbox o JOIN facilities f ON f.id=o.facility_id WHERE o.delivered_at IS NULL ORDER BY o.id LIMIT 10`);for(const row of batch.rows){try{const encoded=JSON.stringify(sanitizeSheetsPayload(row.payload)),chunks=splitSheetsPayload(encoded),values=chunks.map((chunk,index)=>[`outbox-${row.id}-${index+1}`,row.facility_id,row.name,row.revision,row.created_at.toISOString(),`${index+1}/${chunks.length}`,chunk]);await sheets.spreadsheets.values.append({spreadsheetId:process.env.GOOGLE_SHEETS_ID,range:'AushadhiSync!A:G',valueInputOption:'RAW',insertDataOption:'INSERT_ROWS',requestBody:{values}});await pool.query('UPDATE sheet_outbox SET delivered_at=NOW(),attempts=attempts+1,last_error=NULL WHERE id=$1',[row.id]);}catch(error){await pool.query('UPDATE sheet_outbox SET attempts=attempts+1,last_error=$2 WHERE id=$1',[row.id,String(error.message).slice(0,500)]);console.error('Sheets mirror retry scheduled:',error.message);break;}}}finally{syncing=false;}}
 app.get('/api/admin/users',poolRequired,authConfigured,loadUserAuth,async(req,res,next)=>{try{if(req.user.systemRole!=='platform_admin')return res.status(403).json({error:'Platform administrator role required.'});const q=String(req.query.q||'').trim().toLowerCase();const r=await pool.query(`SELECT u.id,u.email,u.display_name,u.status,u.system_role,u.created_at,u.last_login_at,COUNT(m.facility_id)::int AS facility_count FROM users u LEFT JOIN memberships m ON m.user_id=u.id WHERE ($1='' OR LOWER(u.email) LIKE '%'||$1||'%' OR LOWER(u.display_name) LIKE '%'||$1||'%') GROUP BY u.id ORDER BY u.created_at DESC LIMIT 200`,[q]);res.json({users:r.rows});}catch(e){next(e);}});
+app.post('/api/admin/facilities',poolRequired,authConfigured,loadUserAuth,async(req,res,next)=>{
+  if(req.user.systemRole!=='platform_admin')return res.status(403).json({error:'Platform administrator role required.'});
+  const name=String(req.body.name||'').trim(),district=String(req.body.district||'').trim(),email=normalizedEmail(req.body.ownerEmail);
+  if(name.length<2||name.length>120||district.length>120||!/^\S+@\S+\.\S+$/.test(email))return res.status(400).json({error:'Provide a facility name, valid owner email, and district up to 120 characters.'});
+  let client;const facilityId=uuid(),inviteToken=crypto.randomBytes(32).toString('base64url'),tokenHash=crypto.createHash('sha256').update(inviteToken).digest('hex');
+  try{
+    client=await pool.connect();
+    await client.query('BEGIN');
+    const created=await client.query(`INSERT INTO facilities(id,name,district,plan,license_expires_at) VALUES($1,$2,$3,'trial',NOW()+INTERVAL '30 days') RETURNING id,name,district,status,plan,license_expires_at`,[facilityId,name,district]);
+    const existing=await client.query('SELECT id,status FROM users WHERE email=$1',[email]);
+    if(existing.rowCount&&existing.rows[0].status!=='active'){await client.query('ROLLBACK');return res.status(409).json({error:'The owner email belongs to a blocked account.'});}
+    if(existing.rowCount){
+      await client.query(`INSERT INTO memberships(user_id,facility_id,role,status) VALUES($1,$2,'owner','active')`,[existing.rows[0].id,facilityId]);
+      await client.query('COMMIT');
+      return res.status(201).json({facility:created.rows[0],ownerAssigned:true,ownerEmail:email});
+    }
+    await client.query(`INSERT INTO invitations(id,facility_id,email,role,token_hash,expires_at,created_by) VALUES($1,$2,$3,'owner',$4,NOW()+INTERVAL '7 days',$5)`,[uuid(),facilityId,email,tokenHash,req.user.id]);
+    await client.query('COMMIT');
+    const base=process.env.PUBLIC_APP_URL;
+    res.status(201).json({facility:created.rows[0],ownerAssigned:false,ownerEmail:email,expiresInDays:7,inviteUrl:base?`${base.replace(/\/$/,'')}/#invite=${inviteToken}`:undefined,inviteToken:base?undefined:inviteToken,setupRequired:base?undefined:'Set PUBLIC_APP_URL to generate a shareable owner invitation URL.'});
+  }catch(e){if(client)await client.query('ROLLBACK').catch(()=>{});next(e);}finally{client?.release();}
+});
 app.get('/api/admin/facilities',poolRequired,authConfigured,loadUserAuth,async(req,res,next)=>{try{if(req.user.systemRole!=='platform_admin')return res.status(403).json({error:'Platform administrator role required.'});const r=await pool.query(`SELECT f.id,f.name,f.district,f.status,f.plan,f.license_expires_at,f.created_at,COUNT(m.user_id)::int AS member_count FROM facilities f LEFT JOIN memberships m ON m.facility_id=f.id GROUP BY f.id ORDER BY f.created_at DESC LIMIT 200`);res.json({facilities:r.rows});}catch(e){next(e);}});
 app.get('/api/admin/sheets-status',poolRequired,authConfigured,loadUserAuth,async(req,res,next)=>{try{if(req.user.systemRole!=='platform_admin')return res.status(403).json({error:'Platform administrator role required.'});const r=await pool.query(`SELECT COUNT(*) FILTER(WHERE delivered_at IS NULL)::int AS pending,COUNT(*) FILTER(WHERE delivered_at IS NOT NULL)::int AS delivered,MAX(last_error) FILTER(WHERE delivered_at IS NULL) AS last_error FROM sheet_outbox`);res.json({configured:!!(process.env.GOOGLE_SHEETS_ID&&process.env.GOOGLE_SERVICE_ACCOUNT_JSON),...r.rows[0]});}catch(e){next(e);}});
 
@@ -131,4 +179,4 @@ app.use((err,_req,res,_next)=>{console.error(err.stack||err);if(res.headersSent)
 
 async function start(){if(!pool){console.warn('DATABASE_URL is not set. UI and health check are served, API data/auth routes will be unavailable.');}else{await pool.query('SELECT 1');console.log('PostgreSQL connection ready.');}app.listen(port,'0.0.0.0',()=>console.log(`Aushadhi API listening on 0.0.0.0:${port}`));if(pool&&process.env.GOOGLE_SHEETS_ID)setInterval(drainSheetsOutbox,5000).unref();}
 if(require.main===module)start().catch(error=>{console.error('Startup failed:',error.message);process.exit(1);});
-module.exports={app,issueOffline,issueAccess,sanitizeSheetsPayload};
+module.exports={app,issueOffline,issueAccess,sanitizeSheetsPayload,validateProductionConfig,productionSnapshotPrivacyError};

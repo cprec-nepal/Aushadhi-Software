@@ -1,7 +1,7 @@
 (() => {
   'use strict';
   const ACCESS_KEY='aushadhi.access.v1', OFFLINE_KEY='aushadhi.offline-grants.v1', AUTH_KEY='aushadhi.auth-meta.v1';
-  let config={authRequired:false}, session=null, apiFacilityId=null, revision=0, saveTimer=null, registerMode=false, inviteMode=false;
+  let config={authRequired:false,patientIdentifiersEnabled:false}, session=null, apiFacilityId=null, revision=0, saveTimer=null, registerMode=false, inviteMode=false;
   const $=id=>document.getElementById(id);
   const hiddenGate=()=>{const g=$('authGate');if(g)g.hidden=true;};
   const showGate=message=>{const g=$('authGate');if(!g)return;g.hidden=false;document.body.classList.add('auth-required');$('authMessage').textContent=message||'Your account is required to open this facility workspace.';};
@@ -29,7 +29,8 @@
   function toastIfNoFacilities(facilities){if(!facilities.length&&session?.user?.systemRole!=='platform_admin')showGate('Your account has no active facility membership. Contact your administrator.');}
   function updateMode(){ $('authRegisterFields').hidden=!registerMode;$('authFacilityField').hidden=inviteMode;$('authDistrictField').hidden=inviteMode;$('authModeToggle').hidden=inviteMode||!config.selfSignup;$('authModeToggle').textContent=registerMode?'Already have an account? Sign in':'Create a new facility account';$('authTitle').textContent=inviteMode?'Accept facility invitation':registerMode?'Create a facility account':'Sign in to Aushadhi';$('authSubmit').textContent=inviteMode?'Create account and join facility':registerMode?'Create account':'Sign in';$('authPassword').autocomplete=registerMode?'new-password':'current-password';$('authFacility').required=registerMode&&!inviteMode;$('authName').required=registerMode;$('authDistrict').required=registerMode&&!inviteMode; }
   async function init(){
-    try{const r=await fetch('/api/config',{cache:'no-store'});if(!r.ok)throw new Error('Auth configuration unavailable');config=await r.json();localStorage.setItem('aushadhi.auth-config.v1',JSON.stringify(config));}catch{try{config=JSON.parse(localStorage.getItem('aushadhi.auth-config.v1')||'{}');}catch{return;}if(!config.authRequired)return;}
+    try{const r=await fetch('/api/config',{cache:'no-store'});if(!r.ok)throw new Error('Auth configuration unavailable');config=await r.json();localStorage.setItem('aushadhi.auth-config.v1',JSON.stringify(config));}catch{try{config=JSON.parse(localStorage.getItem('aushadhi.auth-config.v1')||'{}');}catch{config={authRequired:false,patientIdentifiersEnabled:true};}if(config.authRequired)config.patientIdentifiersEnabled=false;else if(typeof config.patientIdentifiersEnabled!=='boolean')config.patientIdentifiersEnabled=true;}
+    window.dispatchEvent(new CustomEvent('aushadhi-auth-config-ready',{detail:{patientIdentifiersEnabled:config.patientIdentifiersEnabled===true}}));
     $('signOutButton')?.toggleAttribute('hidden',!config.authRequired);
     if(!config.authRequired)return;
     $('signOutButton')?.addEventListener('click',()=>{sessionStorage.removeItem(ACCESS_KEY);localStorage.removeItem(OFFLINE_KEY);localStorage.removeItem(AUTH_KEY);session=null;apiFacilityId=null;showGate('Signed out on this device. Sign in online to continue.');});
@@ -43,6 +44,6 @@
     if(!navigator.onLine){const meta=JSON.parse(localStorage.getItem(AUTH_KEY)||'{}');const ticket=Object.entries(getOfflineTickets()).find(([,t])=>t.facilityName===meta.facilityName)?.[0];if(ticket&&await establishOffline(ticket)){const options=$('facilitySelect');if(options){options.disabled=true;let o=[...options.options].find(x=>x.textContent===meta.facilityName);if(!o){o=document.createElement('option');o.value=ticket; o.textContent=meta.facilityName||getOfflineTickets()[ticket].facilityName||'Offline facility';o.dataset.facilityName=o.textContent;options.append(o);}options.value=o.value;}hideGate();dispatchReady();$('syncText').textContent=`Offline · access until ${new Date(session.expiresAt).toLocaleDateString()}`;}else showGate('No valid offline grant is saved on this device. Connect to the internet and sign in.');}
     window.addEventListener('online',()=>{if(session?.offline){session=null;showGate('You are back online. Sign in to validate your account and sync local records.');}});
   }
-  window.AushadhiAuth={get session(){return session;},get facilityId(){return apiFacilityId;},get online(){return !!session?.accessToken&&navigator.onLine;},pullSnapshot,queueSnapshot,request,async selectFacility(id){apiFacilityId=id;revision=0;return pullSnapshot(id);},isRequired(){return config.authRequired;}};
+  window.AushadhiAuth={get session(){return session;},get facilityId(){return apiFacilityId;},get online(){return !!session?.accessToken&&navigator.onLine;},get patientIdentifiersEnabled(){return config.patientIdentifiersEnabled===true;},pullSnapshot,queueSnapshot,request,async selectFacility(id){apiFacilityId=id;revision=0;return pullSnapshot(id);},isRequired(){return config.authRequired;}};
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
 })();
