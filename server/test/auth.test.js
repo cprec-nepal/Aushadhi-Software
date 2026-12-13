@@ -7,7 +7,34 @@ process.env.OFFLINE_PUBLIC_KEY = publicKey.export({ type: 'spki', format: 'pem' 
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const jwt = require('jsonwebtoken');
-const { issueOffline, issueAccess, sanitizeSheetsPayload } = require('../src/server');
+const { issueOffline, issueAccess, sanitizeSheetsPayload, validateProductionConfig, productionSnapshotPrivacyError } = require('../src/server');
+
+function validProductionConfig(overrides = {}) {
+  return {
+    NODE_ENV: 'production', JWT_SECRET: process.env.JWT_SECRET,
+    DATABASE_URL: 'postgres://aushadhi:secret@db:5432/aushadhi', DATABASE_SSL: 'true',
+    AUTH_REQUIRED: 'true', ALLOW_SELF_SIGNUP: 'false',
+    PUBLIC_APP_URL: 'https://aushadhi.example.org', CORS_ORIGINS: 'https://aushadhi.example.org',
+    OFFLINE_PRIVATE_KEY: process.env.OFFLINE_PRIVATE_KEY, OFFLINE_PUBLIC_KEY: process.env.OFFLINE_PUBLIC_KEY,
+    ...overrides
+  };
+}
+
+test('production startup validation accepts secure baseline config and rejects unsafe launch settings', () => {
+  assert.equal(validateProductionConfig(validProductionConfig()), true);
+  assert.throws(() => validateProductionConfig(validProductionConfig({ AUTH_REQUIRED: 'false' })), /AUTH_REQUIRED must be true/);
+  assert.throws(() => validateProductionConfig(validProductionConfig({ PUBLIC_APP_URL: 'http://aushadhi.example.org', CORS_ORIGINS: 'http://aushadhi.example.org' })), /HTTPS/);
+  assert.throws(() => validateProductionConfig(validProductionConfig({ ALLOW_SELF_SIGNUP: 'true' })), /ALLOW_SELF_SIGNUP must be false/);
+  assert.throws(() => validateProductionConfig(validProductionConfig({ PATIENT_IDENTIFIERS_ENABLED: 'true' })), /Patient-identifying checkout/);
+});
+
+test('production snapshot validation blocks patient names and phone numbers but permits references', () => {
+  const production = { NODE_ENV: 'production' };
+  assert.match(productionSnapshotPrivacyError({ bills: [{ patientName: 'Patient' }] }, production), /disabled in production/);
+  assert.match(productionSnapshotPrivacyError({ bills: [{ patient_phone: '9800000000' }] }, production), /disabled in production/);
+  assert.equal(productionSnapshotPrivacyError({ bills: [{ patientReference: 'TOKEN-1', patientName: '', patientPhone: '' }] }, production), null);
+  assert.equal(productionSnapshotPrivacyError({ bills: [{ patientName: 'Development test' }] }, { NODE_ENV: 'development' }), null);
+});
 
 test('offline grant is facility-scoped, role-scoped and expires in at most 30 days', () => {
   const grant = issueOffline({ id: 'user-1', email: 'keeper@example.org' }, 'facility-1', 'storekeeper');

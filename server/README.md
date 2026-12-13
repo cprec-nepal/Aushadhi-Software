@@ -36,7 +36,16 @@ openssl pkey -in offline-private.pem -pubout -out offline-public.pem
 docker compose up --build -d
 ```
 
-For localhost-only use, `PUBLIC_APP_URL` and `CORS_ORIGINS` may use `http://localhost:3000`. For a deployed facility service, put the app behind an HTTPS reverse proxy, set both values to its exact HTTPS origin, and do not expose PostgreSQL publicly. Use private deployment secrets rather than committing `.env`. `ALLOW_SELF_SIGNUP=true` is for controlled initial owner bootstrap only; turn it off after creating the owner, then invite staff. The first owner can be created at the sign-in screen.
+The root `.env.example` is a production template: replace the example HTTPS host in `PUBLIC_APP_URL` and `CORS_ORIGINS`, use private secrets, and keep `ALLOW_SELF_SIGNUP=false`. The app binds to `127.0.0.1` by default; terminate TLS at a maintained reverse proxy. For local development only, set `NODE_ENV=development`, `PUBLIC_APP_URL=http://localhost:3000`, `CORS_ORIGINS=http://localhost:3000`, and `ALLOW_SELF_SIGNUP=true`. Production startup validates auth, database, HTTPS origin, signing-key, and privacy settings. Patient-identifying checkout is disabled; snapshots containing patient names or phone numbers are rejected in production.
+
+For localhost-only use, `PUBLIC_APP_URL` and `CORS_ORIGINS` may use `http://localhost:3000`. For a deployed facility service, put the app behind an HTTPS reverse proxy, set both values to its exact HTTPS origin, and do not expose PostgreSQL publicly. Use private deployment secrets rather than committing `.env`. Production self-signup is disabled. Run the one-time platform administrator bootstrap after the database migration:
+
+```sh
+cd server && npm run bootstrap:admin
+# Or, with Docker Compose: docker compose exec api npm run bootstrap:admin
+```
+
+The bootstrap prompts for a password without echo and refuses if a platform admin already exists. A platform admin can onboard a facility with a 30-day trial, assign an existing user as owner, or create a seven-day owner invitation. Invitation and password-reset email delivery are not built in; share invite links only through an approved secure channel.
 
 ### Run the API directly
 

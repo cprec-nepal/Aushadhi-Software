@@ -30,13 +30,27 @@ CREATE TABLE IF NOT EXISTS invitations (
   id UUID PRIMARY KEY,
   facility_id UUID NOT NULL REFERENCES facilities(id) ON DELETE CASCADE,
   email TEXT NOT NULL,
-  role TEXT NOT NULL CHECK (role IN ('admin','pharmacist','storekeeper','viewer')),
+  role TEXT NOT NULL CHECK (role IN ('owner','admin','pharmacist','storekeeper','viewer')),
   token_hash TEXT NOT NULL UNIQUE,
   expires_at TIMESTAMPTZ NOT NULL,
   accepted_at TIMESTAMPTZ,
   created_by UUID NOT NULL REFERENCES users(id),
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+DO $migration$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conrelid='invitations'::regclass
+      AND conname='invitations_role_check'
+      AND pg_get_constraintdef(oid) ILIKE '%owner%'
+  ) THEN
+    ALTER TABLE invitations DROP CONSTRAINT IF EXISTS invitations_role_check;
+    ALTER TABLE invitations ADD CONSTRAINT invitations_role_check
+      CHECK (role IN ('owner','admin','pharmacist','storekeeper','viewer'));
+  END IF;
+END
+$migration$;
 CREATE INDEX IF NOT EXISTS idx_invitations_email ON invitations(email, accepted_at, expires_at);
 CREATE TABLE IF NOT EXISTS facility_snapshots (
   facility_id UUID PRIMARY KEY REFERENCES facilities(id) ON DELETE CASCADE,

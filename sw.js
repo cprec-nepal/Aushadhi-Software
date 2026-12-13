@@ -1,4 +1,4 @@
-const CACHE = 'aushadhi-shell-v8';
+const CACHE = 'aushadhi-shell-v9';
 const APP_SHELL = ['./', './index.html', './styles.css', './auth.css', './app.js', './auth.js', './manifest.webmanifest', './icon.svg'];
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(APP_SHELL)).then(() => self.skipWaiting()));
