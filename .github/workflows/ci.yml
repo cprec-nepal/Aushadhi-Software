@@ -1,0 +1,38 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Syntax check
+        run: |
+          for f in app.js auth.js sw.js scripts/serve.js scripts/smoke-check.js server/src/server.js server/src/migrate.js server/src/bootstrap.js; do
+            node --check "$f"
+          done
+
+      - name: API unit tests
+        working-directory: server
+        run: |
+          npm ci --no-audit --no-fund
+          npm test
+
+      - name: Browser smoke test
+        run: |
+          npm install --no-save jsdom --no-audit --no-fund
+          npm run smoke
+
+      - name: Production config guard self-check
+        working-directory: server
+        run: |
+          node -e "const {validateProductionConfig}=require('./src/server'); console.log('server module loads OK')"

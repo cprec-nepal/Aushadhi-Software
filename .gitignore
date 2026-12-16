@@ -9,3 +9,8 @@
 # Dependencies and local runtime data
 **/node_modules/
 *.log
+
+# Release artifacts and locally generated secrets
+/release/
+secrets.generated.env
+*.env
