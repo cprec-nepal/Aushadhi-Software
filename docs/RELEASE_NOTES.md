@@ -14,7 +14,7 @@ This release keeps the working app unchanged in behaviour and completes the dist
 - **Zero-dependency demo server:** `npm start` (`scripts/serve.js`) serves the app shell on `0.0.0.0:8000` (or `PORT`), allowing only the app-shell files and docs.
 - **Automated browser smoke test:** `npm run smoke` (`scripts/smoke-check.js`) exercises 15 checks in jsdom — rendering, billing checkout, stock receipt, requisition, reports, persistence and zero console errors.
 - **Secret generator:** `bash scripts/generate-secrets.sh` creates a strong PostgreSQL password, 48-byte JWT secret and a matching RSA-2048 offline key pair encoded for `.env` (mode 600, never committed).
-- **Release builder:** `bash scripts/package-release.sh` produces `release/aushadhi-pwa-v1.1.0.zip` (ready-to-host static bundle), `aushadhi-full-v1.1.0.zip` (full source) and `SHA256SUMS.txt`.
+- **Release bundle:** `bash scripts/package-release.sh` produces `release/aushadhi-pwa-v1.1.0.zip` (ready-to-host static bundle, 22 files), `aushadhi-full-v1.1.0.zip` (full source, 49 files) and `SHA256SUMS.txt`. The built bundle is committed under `release/` so it can be downloaded directly from the repository; the `v1.1.0` GitHub release/tag points at this version.
 - **CI workflow:** `.github/workflows/ci.yml` runs syntax checks, API unit tests and the smoke test on pushes and pull requests.
 - **License:** MIT (`LICENSE`), matching the "Open source" label in the UI.
 - **Version markers:** `VERSION`, root `package.json`, footer text (`v1.1.0`) and PWA manifest/icons kept consistent.
@@ -31,6 +31,7 @@ This release keeps the working app unchanged in behaviour and completes the dist
 
 ### Changed
 - Root `package.json` added with scripts `start`, `serve`, `smoke`, `test`, `secrets`, `package` (MIT license, Node ≥ 22).
+- Release archives committed in `release/` (`aushadhi-pwa-v1.1.0.zip`, `aushadhi-full-v1.1.0.zip`, `SHA256SUMS.txt`).
 - `server/Dockerfile` copies the new PNG icons into `/app/public`.
 - Service-worker cache list includes the PNG icons.
 

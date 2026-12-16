@@ -10,7 +10,6 @@
 **/node_modules/
 *.log
 
-# Release artifacts and locally generated secrets
-/release/
+# Locally generated secrets
 secrets.generated.env
 *.env
