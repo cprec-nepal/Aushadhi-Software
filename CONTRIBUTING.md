@@ -61,9 +61,9 @@ Documentation lives in `docs/` and the root README. Keep links relative and vali
 
 1. Update `VERSION`, `package.json`, footer strings in `index.html`, `sw.js` `CACHE`, `CHANGELOG.md` and `docs/RELEASE_NOTES.md`.
 2. Run all checks.
-3. `bash scripts/package-release.sh` → `release/aushadhi-pwa-v<version>.zip`, `release/aushadhi-full-v<version>.zip`, `release/SHA256SUMS.txt` (the folder is git-ignored).
+3. `bash scripts/package-release.sh` → `release/aushadhi-pwa-v<version>.zip`, `release/aushadhi-full-v<version>.zip`, `release/SHA256SUMS.txt`. Commit the `release/` folder so the bundle stays downloadable from the repository.
 4. Merge the pull request to `main`; verify the live site loads the new shell (check the service worker cache name).
-5. Tag the release `v<version>` and publish a GitHub release attaching the two ZIPs and `SHA256SUMS.txt`.
+5. Tag the release `v<version>` and publish a GitHub release (attach the ZIPs and `SHA256SUMS.txt` if your tooling allows uploads; otherwise link to the `release/` folder on `main`).
 
 ## Questions
 

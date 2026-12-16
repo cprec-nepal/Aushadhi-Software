@@ -36,7 +36,7 @@ npm start                 # serves on http://localhost:8000 (0.0.0.0)
 Open the URL. Data is stored in the browser (`localStorage`); no server is needed.
 
 ### Publish to GitHub Pages
-The repository is already configured for GitHub Pages on the `main` branch root with the `CNAME` custom domain `aushadhi-software.cprecnepal.org.np`.
+The repository is already configured for GitHub Pages on the `main` branch root with the `CNAME` custom domain `aushadhi-software.cprecnepal.org.np`. A prebuilt static bundle is available at `release/aushadhi-pwa-v1.1.0.zip` in the repository (rebuild with `npm run package`).
 
 1. Push the app shell files (`index.html`, `app.js`, `auth.js`, `styles.css`, `auth.css`, `sw.js`, `manifest.webmanifest`, `icon.svg`, `icon-192.png`, `icon-512.png`, `CNAME`) to `main` — or upload the `aushadhi-pwa-vX.Y.Z.zip` artifact from `npm run package` to your static host.
 2. Settings → Pages → Source: **Deploy from a branch**, branch `main`, `/ (root)`. Save.

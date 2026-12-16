@@ -54,7 +54,7 @@ Full instructions: [docs/INSTALL.md](docs/INSTALL.md) · API detail: [server/REA
 
 ### Using the hosted demo
 
-Open <https://aushadhi-software.cprecnepal.org.np/>. To publish your own copy, upload the files to any HTTPS static host, or build a ready-to-host bundle with `npm run package` (outputs `release/aushadhi-pwa-v1.1.0.zip` and `aushadhi-full-v1.1.0.zip` with `SHA256SUMS.txt`).
+Open <https://aushadhi-software.cprecnepal.org.np/>. To publish your own copy, upload the files to any HTTPS static host, or use the ready-made bundles in this repository's [`release/`](release/) folder: `aushadhi-pwa-v1.1.0.zip` (ready-to-host static PWA), `aushadhi-full-v1.1.0.zip` (full source) and `SHA256SUMS.txt`. Rebuild them any time with `npm run package`.
 
 ---
 
@@ -98,7 +98,7 @@ PUBLISHING.md, README.md                            readiness requirements and o
 | `npm run smoke` | Run the 15-check jsdom browser smoke test (`npm install --no-save jsdom` first; the script hints if missing) |
 | `npm test` | Run API unit tests (`cd server && npm test`, requires `cd server && npm ci` once) |
 | `npm run secrets` | Generate `.env` secrets and an RSA-2048 offline key pair into `secrets.generated.env` (mode 600) |
-| `npm run package` | Build `release/aushadhi-pwa-v<version>.zip`, `aushadhi-full-v<version>.zip` and `SHA256SUMS.txt` |
+| `npm run package` | Build `release/aushadhi-pwa-v<version>.zip`, `aushadhi-full-v<version>.zip` and `SHA256SUMS.txt` (committed in `release/` for download) |
 
 ---
 
