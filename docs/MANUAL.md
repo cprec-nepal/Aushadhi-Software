@@ -1,11 +1,13 @@
 # Aushadhi — User & Operator Manual
 
-**Version 1.1.0 · CPREC Nepal**
+**Version 1.1.1 · CPREC Nepal**
 Live demo: <https://aushadhi-software.cprecnepal.org.np/>
 
 Aushadhi is an offline-first medicine stock, batch/expiry, requisition, billing and reporting application for public health facilities (health posts, urban health centres, hospital pharmacies). It runs entirely in the browser as an installable Progressive Web App (PWA), and can optionally synchronise with a self-hosted PostgreSQL API that adds secure accounts, roles, licences and a Google Sheets reporting mirror.
 
 > **Pilot status.** Aushadhi is a pilot-stage inventory and dispensing prototype, not a certified clinical, tax or regulatory system. Read [PRIVACY_AND_SECURITY.md](PRIVACY_AND_SECURITY.md) and [../PUBLISHING.md](../PUBLISHING.md) before entering real facility data.
+
+> **Operating procedure.** For the mandatory day-to-day procedure (roles, checklists, controls, limitations and annex forms) see the [Standard Operating Procedure](SOP.md) — printable copy: [SOP.pdf](SOP.pdf).
 
 ---
 
@@ -128,7 +130,7 @@ Every select (facility, medicine, movement type, checkout type, roles, plans) is
 | **Stock value on hand** | Σ (all batch quantities × recorded cost price) — an estimate based on CP |
 
 - **Stock status chart** — bar chart of percentage of items that are adequate, low, out of stock, or near expiry (counted against total items).
-- **Needs attention** — up to 4 prioritised alerts: low-stock / stockout items first, then near-expiry batches (`LOW STOCK`, `EXPIRING`).
+- **Needs attention** — up to 4 prioritised alerts: **low-stock items first, then near-expiry batches** (`LOW STOCK`, `EXPIRING`). Out-of-stock items are counted in the **Items running low** tile and the **Low stock** tab but are not listed in this panel.
 - **Recent activity** — the five latest stock movements.
 - **Alert banner** — summarises how many items need review; **Review alerts** jumps to the stock register; the `×` dismisses the banner for the session.
 - **＋ Record stock received** — opens the stock-movement dialog in receipt mode.
@@ -208,6 +210,7 @@ Open the movement dialog from **Overview → Record stock received**, **Medicine
 - **Batch identity** — a batch number already on the item must match its expiry date and manufacturer. Mismatched expiry or manufacturer is rejected.
 - **FEFO issues** — *First Expired, First Out*: usable batches are consumed in expiry order; the transaction records the batch numbers and quantities used.
 - **Availability** — an issue or negative adjustment larger than usable stock is rejected (`Only N usable … available. Expired batches cannot be issued.`).
+- **Expired stock** — expired batches are excluded from usable stock and **cannot be removed with a negative adjustment** in this release; segregate them physically and record disposal in the facility disposal register (see [SOP.md](SOP.md), SOP-05). They remain visible in the batch/expiry report and in the stock-value estimate.
 - **Company auto-fill** — when an item has exactly one recorded manufacturer, the Company field pre-fills for receipts; type over it to override.
 - **Medicine preview** — shows form, usable stock, composition, recorded companies, and a **Fill available** button for issues.
 
@@ -223,7 +226,7 @@ The audit trail is append-only in the UI: movements cannot be edited or deleted;
 
 - **Received this month** / **Issued this month** — unit totals for the current calendar month.
 - **Total movements** — all recorded movements.
-- **Unsynced records** — movements not yet acknowledged by the API (always 0 in demo mode).
+- **Unsynced records** — informational counter of movements recorded on this device with the initial not-synced flag. The flag is not cleared after upload (including in demo mode), so treat it as a local entry count; in accounts mode use the top-bar sync state (`Synced · revision N` / **Sync pending**) as the authoritative indicator.
 - Tabs: **All activity**, **Receipts**, **Issues**, **Adjustments**.
 - Search across medicine name/form, batch, reference and recipient.
 - Sort toggles newest-first / oldest-first.
@@ -253,7 +256,7 @@ Only items with a positive suggestion are listed, sorted by largest suggestion f
 
    - Number: `REQ-<year>-<sequential 3-digit number>` (e.g. `REQ-2026-001`)
    - Snapshot of each item's name, code, form, composition, unit, stock at request and requested quantity
-   - Facility name and district
+   - Facility name and district (the district line on the letter is pre-set to **Bhaktapur District** in this release — correct it on the printed letter for other districts)
 4. A print-ready **requisition letter** opens in a new tab and opens the print dialog. If pop-ups are blocked, allow pop-ups for the site.
 
 ### Request history
@@ -265,7 +268,7 @@ Each saved request shows its number, timestamp, item count and status. Two actio
 
 The sidebar shows a dot next to *Requisitions* while any draft exists. Use **Create requisition** in the page heading to jump back to the suggestion list.
 
-> Letters are not emailed. Print or save as PDF and deliver through your district's normal channel.
+> Letters are not emailed. Print or save as PDF and deliver through your district's normal channel. Requisitions stay in **Draft** status (there is no submitted/received state), and only items with a positive suggestion can be included in a request.
 
 ---
 
@@ -311,7 +314,7 @@ Identify patient billing may be disabled depending on deployment privacy setting
 
 - **PAN number** and **VAT registration number** are saved per facility.
 - Both are **required when VAT is greater than zero**. If missing, checkout is blocked with clear guidance.
-- Charging VAT with these fields makes the printed document a **Tax invoice**; otherwise it prints as a **Medicine bill / dispensing receipt**.
+- When a **VAT registration number** is saved for the facility, the printed receipt is headed **Tax invoice**; without one it prints as a **Medicine bill / dispensing receipt**.
 - Confirm the applicable VAT rate and medicine exemptions with the facility's finance/tax adviser. The default 13% is a demo default, not approved tax advice.
 
 ### Step 5 — Discount, VAT and payment
@@ -351,6 +354,8 @@ On success the app:
 
 The history table lists the latest 30 bills: bill number, date/time, patient name/reference/anonymous, total units, discount, VAT, total, payment method and a **⎙** print button. **↓ Export bills** downloads all bills as CSV (includes patient fields columns; ensure your export policy matches your privacy rules).
 
+> A completed bill cannot be voided, refunded or edited in this release. For a wrong bill follow the facility finance correction procedure (cancelled receipt note, manual credit note) and record any returned stock as a positive adjustment — see [SOP.md](SOP.md), SOP-06.
+
 ---
 
 ## 10. Reports & CSV exports
@@ -364,7 +369,7 @@ All reports download UTF-8 CSV files with a BOM so they open cleanly in Excel an
 | **Requisition draft** | `aushadhi-requisition-suggestions-YYYY-MM-DD.csv` | Facility, Item code, Medicine, Form, Composition, Company / manufacturer, Stock on hand, Minimum, Suggested quantity, Unit |
 | **Transaction register** | `aushadhi-transactions-YYYY-MM-DD.csv` | Date, Time, Item code, Medicine, Form, Composition, Movement, Direction, Quantity, Unit, Batch, Company / manufacturer, Reference, Issued to / purpose, Notes, Recorded by |
 
-Exports are generated from the data currently loaded on the device. Wait for the "downloaded" toast before closing the page. CSV values are escaped against spreadsheet formula injection.
+Exports are generated from the data currently loaded on the device. Wait for the "downloaded" toast before closing the page. CSV files are UTF-8 with BOM; values are surrounded by double quotes with embedded quotes doubled. They are **not** neutralised against spreadsheet formula injection — treat exports as trusted facility data and open them with care.
 
 ---
 
@@ -376,7 +381,7 @@ Administration is only available when the app is served by the API (`/api/health
 
 On first load the app asks `/api/config`. When authentication is required, a sign-in gate appears:
 
-- **Email + password** (minimum 12 characters). Five failed attempts in 15 minutes are rate-limited per IP.
+- **Email + password** (minimum 12 characters). Sign-in and the other `/api/auth/*` write routes are rate-limited to **12 requests per 15 minutes per IP** (`Too many sign-in attempts. Try again later.`).
 - **Continue with Google** — shown when the server has `GOOGLE_CLIENT_ID` configured.
 - **Invitation links** (`…/#invite=<token>`) switch to "Accept facility invitation" and create the account and membership in one step. Links are valid for 7 days.
 - **Enable this device for up to 30 days offline** — stores a signed offline grant for each accessible facility on this device.
@@ -394,7 +399,7 @@ Self-registration ("Create a new facility account") appears only when `ALLOW_SEL
 
 - **Onboard a facility** — facility name, district and owner email. The facility starts on a 30-day trial. If the email already has an account, ownership is assigned immediately; otherwise an owner invitation link is generated (valid 7 days).
 - **Platform users** — search by email/name; view role, facility count, status; block or restore an account across all facilities. You cannot block your own platform-admin account.
-- **Licensed facilities** — view district, plan (trial/standard/premium), licence expiry, member count and status; edit plan and expiry date, and block/restore the facility.
+- **Licensed facilities** — view district, plan (trial/standard/premium), licence expiry, member count and status; edit plan and expiry date, and block/restore the facility. **Note:** the row **Save** button submits plan, expiry **and a status toggle** together (it blocks an active facility after a confirmation prompt) — to change plan or expiry without touching access, use `PATCH /api/admin/facilities/:facilityId` with only `plan`/`licenseExpiresAt` (see [API.md](API.md)) or restore the facility immediately.
 - **Google Sheets mirror** — shows whether the mirror is configured and queue counts (pending / mirrored) plus the latest error, with a **Check status** refresh button.
 
 > Blocking takes effect on the account's or facility's next online request. A device that stays offline keeps working until its signed offline grant expires (maximum 30 days by default).

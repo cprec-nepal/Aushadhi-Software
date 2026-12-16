@@ -1,5 +1,39 @@
 # Aushadhi — Release Notes
 
+## v1.1.1 — 16 December 2026 ("Standard Operating Procedure")
+
+Documentation release. The application's workflows are unchanged; this release adds the facility operating procedure and corrects documentation statements that did not match the app.
+
+### Added
+- **Standard Operating Procedure — `docs/SOP.md` and `docs/SOP.pdf`** (CPREC-AUS-SOP-001, version 1.0, effective 16 December 2026):
+  - Document control, approval and revision pages; purpose, scope and operating modes; definitions.
+  - Roles and permission matrix (owner / admin / pharmacist / store keeper / viewer, plus `platform_admin`) and segregation-of-duties rules.
+  - Prerequisites, access and device setup; general operating rules.
+  - **SOP-01 to SOP-18**: start of day, catalogue maintenance, receiving stock, issuing stock, adjustments and disposal, dispensing and billing checkout, daily billing reconciliation and reprints, requisitions, reports and exports, month-end stock count, offline/sync conflict recovery, user administration, platform administration, backup and handover, downtime/paper fallback, incident reporting, training and competency, document control.
+  - Controls and KPIs, records and retention, and **20 known system limitations with compensating controls**.
+  - **Annexes A–J**: start-of-day checks, goods received, adjustment authorisation, requisition dispatch register, month-end close, device register, incident report, message→action quick reference, competency record, formulas.
+- `scripts/build-sop-pdf.py` — reproducible builder for `docs/SOP.pdf` (Python + `markdown` + `xhtml2pdf`; optional, not needed to run the app).
+- `scripts/serve.js` serves `docs/*.pdf`; release ZIPs include the SOP and PDF.
+
+### Fixed (documentation accuracy)
+- CSV exports: documented as quoted UTF-8 with BOM, **not** neutralised against spreadsheet formula injection (previously overstated in README and manual).
+- Sign-in rate limit corrected to **12 requests / 15 minutes / IP** (previously "five failed attempts" in the manual).
+- Dashboard: **Needs attention** lists low-stock items then near-expiry batches; out-of-stock is counted on the tile and **Low stock** tab.
+- Receipt heading: **Tax invoice** when a facility VAT registration number is saved, otherwise **Medicine bill / dispensing receipt**.
+- **Unsynced records** tile documented as informational; use the top-bar sync state.
+- Documented: expired batches cannot be written off with an in-app adjustment; requisition letters carry a fixed Bhaktapur District line; a completed bill cannot be voided/refunded/edited; platform-admin **Save** couples plan/expiry with the status toggle.
+
+### Changed
+- Version markers bumped to **1.1.1** (`VERSION`, `package.json`, footer strings in `index.html`).
+- Service-worker cache bumped `aushadhi-shell-v11` → **`v12`** so returning browsers pick up the new shell.
+- README, User Manual, Administrator Guide and Installation Guide link the SOP; in-app sidebar links the printable SOP.
+- Release bundle rebuilt: `release/aushadhi-pwa-v1.1.1.zip` (24 files, includes `docs/SOP.md` and `docs/SOP.pdf`), `release/aushadhi-full-v1.1.1.zip` (52 files) and `release/SHA256SUMS.txt`.
+
+### Compatibility
+- No API or schema changes; existing browser and PostgreSQL data load unchanged.
+
+---
+
 ## v1.1.0 — 16 December 2026 ("Complete package")
 
 This release keeps the working app unchanged in behaviour and completes the distribution package: documentation, install automation, PWA icon set, CI and a reproducible release bundle.
@@ -31,7 +65,7 @@ This release keeps the working app unchanged in behaviour and completes the dist
 
 ### Changed
 - Root `package.json` added with scripts `start`, `serve`, `smoke`, `test`, `secrets`, `package` (MIT license, Node ≥ 22).
-- Release archives committed in `release/` (`aushadhi-pwa-v1.1.0.zip`, `aushadhi-full-v1.1.0.zip`, `SHA256SUMS.txt`).
+- Release archives committed in `release/` (`aushadhi-pwa-v1.1.0.zip`, `aushadhi-full-v1.1.0.zip`, `SHA256SUMS.txt`) — superseded and replaced by the v1.1.1 archives in the current tree.
 - `server/Dockerfile` copies the new PNG icons into `/app/public`.
 - Service-worker cache list includes the PNG icons.
 

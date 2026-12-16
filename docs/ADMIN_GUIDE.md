@@ -1,6 +1,6 @@
 # Aushadhi — Administrator Guide
 
-For the platform operator, facility owners and facility admins running Aushadhi with the API (accounts mode). For everyday use of the screens see [MANUAL.md](MANUAL.md); for installation see [INSTALL.md](INSTALL.md).
+For the platform operator, facility owners and facility admins running Aushadhi with the API (accounts mode). For everyday use of the screens see [MANUAL.md](MANUAL.md); for the operating procedure see [SOP.md](SOP.md); for installation see [INSTALL.md](INSTALL.md).
 
 ---
 
@@ -42,7 +42,7 @@ For the platform operator, facility owners and facility admins running Aushadhi 
 
 The new facility starts **empty** (no demo medicines) so staff must add the real catalog and opening stock.
 
-To lift the trial limits later: **Licensed facilities** → choose plan (`trial` / `standard` / `premium`), set the licence expiry date, then **Save**.
+To lift the trial limits later: **Licensed facilities** → choose plan (`trial` / `standard` / `premium`), set the licence expiry date, then **Save**. **Caution:** the row **Save** button submits plan, expiry **and a status toggle** together — for an active facility it asks to confirm blocking access. To change plan or expiry without toggling access, call `PATCH /api/admin/facilities/:facilityId` with only `plan` and/or `licenseExpiresAt` ([API.md](API.md)), or restore the facility immediately after saving.
 
 ---
 
@@ -59,7 +59,7 @@ To lift the trial limits later: **Licensed facilities** → choose plan (`trial`
 
 ### Account-wide controls (platform admin)
 - **Platform users** — search, view role/facility count/status, **Block account** / **Restore account**. You cannot block your own platform-admin account. Blocking prevents every online API request (`403 This account is blocked or unavailable`) but cannot revoke a device that stays offline until its grant expires.
-- **Licensed facilities** — block/restore the facility and edit plan/expiry.
+- **Licensed facilities** — block/restore the facility and edit plan/expiry (the **Save** button couples plan/expiry with the status toggle — see section 2).
 
 ---
 
