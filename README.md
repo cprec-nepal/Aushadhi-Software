@@ -1,39 +1,111 @@
-# Aushadhi — medicine stock prototype
+# Aushadhi — Facility medicine stock, billing & reporting
 
-An offline-first, browser-based prototype for facility medicine stock, batch/expiry tracking, requisitions and reporting, based on the attached CPREC Nepal application brief.
+**Version 1.1.0 · CPREC Nepal · MIT License**
 
-## Run the demo
+Live demo (PWA): <https://aushadhi-software.cprecnepal.org.np/>
 
-This opens the front-end demo without authentication or remote sync. For the PostgreSQL + account-login API stack, use the Docker Compose steps in [`server/README.md`](server/README.md).
+Aushadhi is an offline-first, installable Progressive Web App for public health facilities (health posts, urban health centres, hospital pharmacies): essential-medicine stock register, batch/expiry tracking, FEFO issue and receipt flows, district-store requisitions, billing with discounts/VAT and printable receipts, CSV reporting, and an optional self-hosted PostgreSQL API with secure accounts, roles, licences, offline grants and a privacy-minimised Google Sheets reporting mirror.
 
-Serve the repository over HTTP (service workers do not work from `file://`):
+> Pilot-stage prototype. Not certified for clinical, tax or regulatory use — read [PUBLISHING.md](PUBLISHING.md) and [docs/PRIVACY_AND_SECURITY.md](docs/PRIVACY_AND_SECURITY.md) before real facility data.
+
+---
+
+## Documentation
+
+| Document | Audience | Contents |
+|---|---|---|
+| [User & Operator Manual](docs/MANUAL.md) | Facility staff, store keepers, pharmacists | Every screen and field, movement rules, billing/VAT math, reports, PWA install, offline/sync behaviour, backup & handover, calculations, setup checklist, troubleshooting, glossary |
+| [Installation & Deployment Guide](docs/INSTALL.md) | IT / implementers | Static PWA hosting (GitHub Pages, Nginx…), Docker Compose stack, direct Node + PostgreSQL, secrets, HTTPS reverse proxy, Google OAuth + Sheets, updates/rollback, verification checklist |
+| [Administrator Guide](docs/ADMIN_GUIDE.md) | Platform operators, facility owners/admins | Roles and permissions, onboarding & invitations, security model, sync/conflict reconciliation, SQL operations, backup/restore, Sheets mirror & Apps Script workbook, monitoring, incident playbook, retention |
+| [API Reference](docs/API.md) | Developers, integrators | All 21 routes, payloads, session/offline-grant claims, status codes, error catalogue, cURL examples |
+| [Privacy & Security Notes](docs/PRIVACY_AND_SECURITY.md) | Operators, reviewers | Data inventory, minimisation, controls, limitations, patient-data handling policy, hardening checklist, incident response |
+| [Testing Guide](docs/TESTING.md) | QA, developers | Automated tests, manual acceptance checklist, CI |
+| [Troubleshooting](docs/TROUBLESHOOTING.md) | Support | Layered problem/fix tables for browser, business rules, API and server |
+| [Release Notes](docs/RELEASE_NOTES.md) | Everyone | v1.1.0 package contents and project history |
+| [Publishing & Readiness](PUBLISHING.md) | Decision-makers | Release direction, required reviews before live use, known gaps |
+| [Server README](server/README.md) | Operators/developers | API setup detail, offline/privacy caveats, Apps Script instructions |
+
+---
+
+## Quick start
+
+### Demo / static PWA (no server dependency)
 
 ```sh
+npm start                       # Node 22+, bundled zero-dependency server → http://localhost:8000
+# or simply:
 python3 -m http.server 8000 --bind 0.0.0.0
 ```
 
-Open `http://localhost:8000`. The app has no build step or external runtime dependency. It is installable as a PWA in supported browsers; its app shell is cached for offline use, and facility data is stored in browser `localStorage`.
+Open `http://localhost:8000`. No build step, no external runtime dependency. The app is installable as a PWA; the app shell is cached for offline use and facility data is saved in browser `localStorage`. Four sample facilities and 20 tracer medicines with illustrative stock are included on first launch.
 
-## Included prototype workflows
+### Full stack with accounts, PostgreSQL and optional Sheets mirror
 
-- Facility-scoped local workspaces with a 20-item essential-medicine tracer list.
-- Stock register with minimum-level and near-expiry alerts, status filtering, search, and row-level plus/minus controls for receipt and issue flows.
-- Searchable, keyboard-accessible filtering on every select dropdown (facility, medicine and movement type).
-- Medicine selection previews its composition, usable stock and recorded company; known single-company details prefill receipts. Receipts capture company, batch and expiry, and issues consume usable batches in FEFO order.
-- Positive and negative adjustments with a locally saved transaction audit trail.
-- Requisition suggestions generated from current usable stock, minimum levels and configured monthly use; creating a request saves its snapshot and opens a print-ready district-store request letter, with CSV export available from history.
-- CSV exports for monthly stock, batches/expiry, requisition suggestions and transactions.
-- Billing checkout with recorded CP, editable MRP and capped selling rates, percentage/fixed discounts, per-item VAT applicability, facility PAN/VAT fields, payment methods, anonymous/reference/identified patient modes, an automatically generated and print-opened receipt, and FEFO stock deduction.
-- Responsive dashboard, offline app-shell caching and on-device persistence.
+```sh
+git clone https://github.com/cprec-nepal/Aushadhi-Software.git && cd Aushadhi-Software
+cp .env.example .env
+bash scripts/generate-secrets.sh     # generates PG password, JWT secret, RSA offline keys
+# copy the four generated values into .env, set PUBLIC_APP_URL/CORS_ORIGINS to your HTTPS domain
+docker compose up --build -d
+docker compose exec api npm run bootstrap:admin   # interactive, once
+```
 
-The first launch includes illustrative sample facility stock and movement records for demonstration. The browser app has a configurable API integration scaffold under `server/`: PostgreSQL is the transactional source of truth; users sign in with email/password or Google Identity; facility memberships support owner, admin, pharmacist, storekeeper and viewer roles; online writes use optimistic snapshot revisions; blocked accounts/memberships are checked on every online API request. A Google Sheets service-account mirror writes append-only, chunked, privacy-minimized report snapshots to an `AushadhiSync` tab; patient identifiers and free-text transaction references are excluded from newly mirrored payloads. PostgreSQL remains the authoritative record and the sheet is not a full backup or transactional database. See `server/README.md` for setup.
+Full instructions: [docs/INSTALL.md](docs/INSTALL.md) · API detail: [server/README.md](server/README.md).
 
-Offline access tickets are signed with an asymmetric key and expire within 30 days. A device that is disconnected cannot receive an immediate remote block; it can remain usable until its ticket expires. Offline edits are held locally and uploaded only when the server revision still matches; on a revision conflict, the app leaves the local copy in place and reports that it needs reconciliation instead of silently overwriting server data. Browser storage is not tamper-proof or encrypted in this prototype. Do not rely on local offline authorization to protect sensitive patient data or high-value operations without managed-device controls and encrypted storage.
+### Using the hosted demo
 
-Online account/API features require deployment configuration (PostgreSQL, HTTPS, Google OAuth client, signing keys, and optional Sheets service-account access). This repository does not include production credentials or a live configured Sheets database. The sample data should be replaced with verified facility records. The authenticated administration view supports facility member roles/invitations and platform-admin controls for user status, facility licences, and Sheets queue health; it is not a substitute for a full enterprise IAM console. Email verification/password-reset delivery and conflict-merge UI are not included. Test authorization, recovery, and data handling in staging before rollout.
+Open <https://aushadhi-software.cprecnepal.org.np/>. To publish your own copy, upload the files to any HTTPS static host, or build a ready-to-host bundle with `npm run package` (outputs `release/aushadhi-pwa-v1.1.0.zip` and `aushadhi-full-v1.1.0.zip` with `SHA256SUMS.txt`).
 
-Identified billing mode is optional and stores the entered patient name and phone in unencrypted browser storage. It does not collect diagnoses or clinical notes, but it extends the proposal's original no-patient-level-data scope. Do not enter real patient details until authentication, encryption, access control, retention and consent safeguards have been designed and reviewed. Demo billing prices use illustrative inventory cost estimates and must be replaced with the facility's approved price list before use. VAT defaults to a configurable 13% rate with per-item applicability toggles; charging VAT requires facility PAN and VAT registration numbers. Confirm the current rate and medicine-specific exemptions with the facility's finance/tax adviser before issuing tax invoices.
+---
 
-## Release and deployment status
+## Included workflows
 
-The intended release path is Nepal-first and web/PWA-first, with both operator-hosted and self-hosted deployments as goals. Neither is currently a live service. Production startup rejects unsafe configuration, disables identified patient-name/phone billing, and refuses snapshots containing those identifiers. Platform admins can onboard facilities, provision an initial admin using `cd server && npm run bootstrap:admin`, and facility admins can add local catalog medicines; a newly onboarded facility starts without demo medicines. Review [`PUBLISHING.md`](PUBLISHING.md) for deployment, privacy, localization, and pilot readiness requirements. Current UI, currency, sample content, and tax assumptions are Nepal-specific; this is not a globally localized or production-certified release.
+- **Facility-scoped local workspaces** with a 20-item essential-medicine tracer list; switching facility keeps independent data.
+- **Stock register** with minimum-level and 90-day near-expiry alerts, status filtering, search, A–Z sorting, inline MRP editing, quick `+`/`−` receipt/issue controls and batch/company visibility.
+- **Searchable, keyboard-accessible filtering** on every select dropdown (facility, medicine, movement type, roles, plans).
+- **Medicine catalog management:** add facility-approved medicines (name, code, form, unit, composition, minimum stock, monthly use, CP, MRP); newly added items start at zero stock.
+- **Stock movements:** receipts (batch, expiry, manufacturer — expired receipts rejected), issues (FEFO across usable batches, over-issue rejected), positive and negative adjustments, with an append-only transaction audit trail.
+- **Requisitions:** suggestions from `max(minStock×2, monthlyUse×2) − usable`, editable quantities, saved draft snapshot, print-ready district-store request letter and CSV export from history.
+- **Billing & checkout:** recorded CP, editable MRP with capped selling rates, percent/fixed discounts, per-item VAT applicability, facility PAN/VAT (required when VAT > 0), payment methods, anonymous/reference/identified patient modes (identified disabled in production), FEFO stock deduction, automatic print-ready receipt (tax invoice when VAT details present) and bill history.
+- **Reports & exports:** monthly stock consumption, batch/expiry register, requisition suggestions, transaction register, bills — UTF-8 CSV with BOM and formula-injection escaping.
+- **Offline & PWA:** service-worker app-shell cache (v11) with network-first navigations, installable icons (192/512 PNG + SVG), manifest, offline persistence and connection indicators.
+- **Accounts & sync (API mode):** email/password and Google sign-in, invitation links, facility memberships with owner/admin/pharmacist/storekeeper/viewer roles, 15-minute access tokens re-checked against PostgreSQL on every request, RS256 signed offline grants (≤ 30 days), optimistic snapshot revisions with 409 conflict surfacing (no silent overwrite), platform-admin onboarding/licences/user blocking, and a retrying outbox mirroring privacy-minimised snapshots to Google Sheets (`AushadhiSync`), plus the `Code.gs` Apps Script workbook generator.
+- **Production guard:** startup fails closed on weak/missing signing configuration, missing PostgreSQL, disabled auth, self-signup, non-HTTPS origins, mismatched offline keys, unsafe DB TLS, partial Sheets config or patient identifiers enabled.
+
+---
+
+## Project layout
+
+```
+index.html, app.js, auth.js, styles.css, auth.css   PWA app shell (no build step)
+sw.js, manifest.webmanifest, icon.svg, icon-192.png, icon-512.png   PWA assets
+LICENSE, VERSION, package.json                      MIT license, version, npm scripts
+CNAME                                               GitHub Pages custom domain
+scripts/                                            serve.js, smoke-check.js, generate-secrets.sh, package-release.sh
+docs/                                               manuals and guides (see Documentation table)
+server/                                             Express + PostgreSQL API, schema, Dockerfile, tests
+docker-compose.yml, .env.example                    self-hosted stack template
+Code.gs                                             Google Apps Script report workbook generator
+PUBLISHING.md, README.md                            readiness requirements and overview
+.github/workflows/ci.yml                            syntax + unit + smoke checks
+```
+
+### npm scripts (repository root)
+
+| Script | Purpose |
+|---|---|
+| `npm start` / `npm run serve` | Serve the static PWA demo on `0.0.0.0:8000` (or `PORT`/`[port]` argument) |
+| `npm run smoke` | Run the 15-check jsdom browser smoke test (`npm install --no-save jsdom` first; the script hints if missing) |
+| `npm test` | Run API unit tests (`cd server && npm test`, requires `cd server && npm ci` once) |
+| `npm run secrets` | Generate `.env` secrets and an RSA-2048 offline key pair into `secrets.generated.env` (mode 600) |
+| `npm run package` | Build `release/aushadhi-pwa-v<version>.zip`, `aushadhi-full-v<version>.zip` and `SHA256SUMS.txt` |
+
+---
+
+## Security, offline and privacy caveats (summary)
+
+PostgreSQL is the transactional source of truth in API mode; browser `localStorage` is unencrypted and tamperable. Offline grants remain valid on disconnected devices for up to 30 days after a block — an explicit acceptance decision for each facility. Online edits upload only when the server revision still matches; conflicts are surfaced, never last-write-wins merged. Patient name/phone checkout is disabled in production and rejected in snapshots; newly mirrored Sheets payloads omit patient fields, tax IDs and free-text transaction fields (older rows may need review). Demo prices, VAT defaults (13%) and the tracer list are illustrative and must be replaced with verified facility values. Email delivery for invitations/resets, payment/licence billing, encrypted IndexedDB storage, conflict-merge UI and a full IAM console are not included. See [docs/PRIVACY_AND_SECURITY.md](docs/PRIVACY_AND_SECURITY.md) and [PUBLISHING.md](PUBLISHING.md).
+
+## License
+
+[MIT](LICENSE) © 2026 CPREC Nepal.
