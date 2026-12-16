@@ -1,6 +1,6 @@
 # Aushadhi — Facility medicine stock, billing & reporting
 
-**Version 1.1.0 · CPREC Nepal · MIT License**
+**Version 1.1.1 · CPREC Nepal · MIT License**
 
 Live demo (PWA): <https://aushadhi-software.cprecnepal.org.np/>
 
@@ -14,6 +14,7 @@ Aushadhi is an offline-first, installable Progressive Web App for public health 
 
 | Document | Audience | Contents |
 |---|---|---|
+| [Standard Operating Procedure](docs/SOP.md) · [PDF](docs/SOP.pdf) | Facility In-Charge, store keepers, pharmacists, operators | Controlled operating procedure (CPREC-AUS-SOP-001): roles, SOP-01…SOP-18, controls and KPIs, records and retention, known limitations with compensating controls, printable Annex forms A–J |
 | [User & Operator Manual](docs/MANUAL.md) | Facility staff, store keepers, pharmacists | Every screen and field, movement rules, billing/VAT math, reports, PWA install, offline/sync behaviour, backup & handover, calculations, setup checklist, troubleshooting, glossary |
 | [Installation & Deployment Guide](docs/INSTALL.md) | IT / implementers | Static PWA hosting (GitHub Pages, Nginx…), Docker Compose stack, direct Node + PostgreSQL, secrets, HTTPS reverse proxy, Google OAuth + Sheets, updates/rollback, verification checklist |
 | [Administrator Guide](docs/ADMIN_GUIDE.md) | Platform operators, facility owners/admins | Roles and permissions, onboarding & invitations, security model, sync/conflict reconciliation, SQL operations, backup/restore, Sheets mirror & Apps Script workbook, monitoring, incident playbook, retention |
@@ -21,7 +22,7 @@ Aushadhi is an offline-first, installable Progressive Web App for public health 
 | [Privacy & Security Notes](docs/PRIVACY_AND_SECURITY.md) | Operators, reviewers | Data inventory, minimisation, controls, limitations, patient-data handling policy, hardening checklist, incident response |
 | [Testing Guide](docs/TESTING.md) | QA, developers | Automated tests, manual acceptance checklist, CI |
 | [Troubleshooting](docs/TROUBLESHOOTING.md) | Support | Layered problem/fix tables for browser, business rules, API and server |
-| [Release Notes](docs/RELEASE_NOTES.md) | Everyone | v1.1.0 package contents and project history |
+| [Release Notes](docs/RELEASE_NOTES.md) | Everyone | v1.1.1 package contents and project history |
 | [Publishing & Readiness](PUBLISHING.md) | Decision-makers | Release direction, required reviews before live use, known gaps |
 | [Server README](server/README.md) | Operators/developers | API setup detail, offline/privacy caveats, Apps Script instructions |
 
@@ -54,7 +55,7 @@ Full instructions: [docs/INSTALL.md](docs/INSTALL.md) · API detail: [server/REA
 
 ### Using the hosted demo
 
-Open <https://aushadhi-software.cprecnepal.org.np/>. To publish your own copy, upload the files to any HTTPS static host, or use the ready-made bundles in this repository's [`release/`](release/) folder: `aushadhi-pwa-v1.1.0.zip` (ready-to-host static PWA), `aushadhi-full-v1.1.0.zip` (full source) and `SHA256SUMS.txt`. Rebuild them any time with `npm run package`.
+Open <https://aushadhi-software.cprecnepal.org.np/>. To publish your own copy, upload the files to any HTTPS static host, or use the ready-made bundles in this repository's [`release/`](release/) folder: `aushadhi-pwa-v1.1.1.zip` (ready-to-host static PWA), `aushadhi-full-v1.1.1.zip` (full source) and `SHA256SUMS.txt`. Rebuild them any time with `npm run package`.
 
 ---
 
@@ -67,8 +68,8 @@ Open <https://aushadhi-software.cprecnepal.org.np/>. To publish your own copy, u
 - **Stock movements:** receipts (batch, expiry, manufacturer — expired receipts rejected), issues (FEFO across usable batches, over-issue rejected), positive and negative adjustments, with an append-only transaction audit trail.
 - **Requisitions:** suggestions from `max(minStock×2, monthlyUse×2) − usable`, editable quantities, saved draft snapshot, print-ready district-store request letter and CSV export from history.
 - **Billing & checkout:** recorded CP, editable MRP with capped selling rates, percent/fixed discounts, per-item VAT applicability, facility PAN/VAT (required when VAT > 0), payment methods, anonymous/reference/identified patient modes (identified disabled in production), FEFO stock deduction, automatic print-ready receipt (tax invoice when VAT details present) and bill history.
-- **Reports & exports:** monthly stock consumption, batch/expiry register, requisition suggestions, transaction register, bills — UTF-8 CSV with BOM and formula-injection escaping.
-- **Offline & PWA:** service-worker app-shell cache (v11) with network-first navigations, installable icons (192/512 PNG + SVG), manifest, offline persistence and connection indicators.
+- **Reports & exports:** monthly stock consumption, batch/expiry register, requisition suggestions, transaction register, bills — quoted UTF-8 CSV with BOM (text values are not neutralised against spreadsheet formulas; see the manual).
+- **Offline & PWA:** service-worker app-shell cache (v12) with network-first navigations, installable icons (192/512 PNG + SVG), manifest, offline persistence and connection indicators.
 - **Accounts & sync (API mode):** email/password and Google sign-in, invitation links, facility memberships with owner/admin/pharmacist/storekeeper/viewer roles, 15-minute access tokens re-checked against PostgreSQL on every request, RS256 signed offline grants (≤ 30 days), optimistic snapshot revisions with 409 conflict surfacing (no silent overwrite), platform-admin onboarding/licences/user blocking, and a retrying outbox mirroring privacy-minimised snapshots to Google Sheets (`AushadhiSync`), plus the `Code.gs` Apps Script workbook generator.
 - **Production guard:** startup fails closed on weak/missing signing configuration, missing PostgreSQL, disabled auth, self-signup, non-HTTPS origins, mismatched offline keys, unsafe DB TLS, partial Sheets config or patient identifiers enabled.
 
@@ -81,7 +82,7 @@ index.html, app.js, auth.js, styles.css, auth.css   PWA app shell (no build step
 sw.js, manifest.webmanifest, icon.svg, icon-192.png, icon-512.png   PWA assets
 LICENSE, VERSION, package.json                      MIT license, version, npm scripts
 CNAME                                               GitHub Pages custom domain
-scripts/                                            serve.js, smoke-check.js, generate-secrets.sh, package-release.sh
+scripts/                                            serve.js, smoke-check.js, generate-secrets.sh, package-release.sh, build-sop-pdf.py
 docs/                                               manuals and guides (see Documentation table)
 server/                                             Express + PostgreSQL API, schema, Dockerfile, tests
 docker-compose.yml, .env.example                    self-hosted stack template

@@ -21,6 +21,7 @@ const types = {
   '.png': 'image/png',
   '.ico': 'image/x-icon',
   '.md': 'text/markdown; charset=utf-8',
+  '.pdf': 'application/pdf',
   '.txt': 'text/plain; charset=utf-8',
   '.zip': 'application/zip'
 };
@@ -47,7 +48,7 @@ const server = http.createServer((req, res) => {
   // Serve the shell and the docs from docs/; never expose other files.
   let filePath = null;
   if (allowed.has(rel)) filePath = path.join(root, rel);
-  else if (rel.startsWith('docs/') && /^docs\/[A-Za-z0-9._-]+\.md$/.test(rel)) filePath = path.join(root, rel);
+  else if (rel.startsWith('docs/') && /^docs\/[A-Za-z0-9._-]+\.(md|pdf)$/.test(rel)) filePath = path.join(root, rel);
   if (!filePath || !filePath.startsWith(root + path.sep)) {
     res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
     return res.end('Not found');

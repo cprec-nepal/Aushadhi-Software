@@ -1,6 +1,6 @@
 {
   "name": "aushadhi",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "private": true,
   "description": "Aushadhi — offline-first facility medicine stock, billing, requisition and reporting PWA with an optional PostgreSQL API.",
   "license": "MIT",

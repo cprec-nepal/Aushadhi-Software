@@ -36,7 +36,7 @@ npm start                 # serves on http://localhost:8000 (0.0.0.0)
 Open the URL. Data is stored in the browser (`localStorage`); no server is needed.
 
 ### Publish to GitHub Pages
-The repository is already configured for GitHub Pages on the `main` branch root with the `CNAME` custom domain `aushadhi-software.cprecnepal.org.np`. A prebuilt static bundle is available at `release/aushadhi-pwa-v1.1.0.zip` in the repository (rebuild with `npm run package`).
+The repository is already configured for GitHub Pages on the `main` branch root with the `CNAME` custom domain `aushadhi-software.cprecnepal.org.np`. A prebuilt static bundle is available at `release/aushadhi-pwa-v1.1.1.zip` in the repository (rebuild with `npm run package`).
 
 1. Push the app shell files (`index.html`, `app.js`, `auth.js`, `styles.css`, `auth.css`, `sw.js`, `manifest.webmanifest`, `icon.svg`, `icon-192.png`, `icon-512.png`, `CNAME`) to `main` — or upload the `aushadhi-pwa-vX.Y.Z.zip` artifact from `npm run package` to your static host.
 2. Settings → Pages → Source: **Deploy from a branch**, branch `main`, `/ (root)`. Save.
@@ -53,7 +53,7 @@ Upload the same files (see `aushadhi-pwa-vX.Y.Z.zip` produced by `bash scripts/p
 
 ### Update an existing deployment
 1. Copy the new files over the old ones.
-2. `sw.js` carries a cache name (`aushadhi-shell-v11`); bump it whenever you change shell files so returning browsers drop the old cache.
+2. `sw.js` carries a cache name (`aushadhi-shell-v12`); bump it whenever you change shell files so returning browsers drop the old cache.
 3. Users may need one or two reloads; the service worker calls `skipWaiting()` and `clients.claim()`.
 
 > `auth.js` calls `/api/config` on load. On a purely static host that returns 404; the app gracefully falls back to demo mode with no sign-in. **Do not** put an unrelated service on `/api/` on the same origin.

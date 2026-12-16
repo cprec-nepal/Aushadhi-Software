@@ -2,6 +2,18 @@
 
 All notable changes to Aushadhi are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [semantic versioning](https://semver.org/) (`VERSION` file). Detailed release notes live in [docs/RELEASE_NOTES.md](docs/RELEASE_NOTES.md).
 
+## [1.1.1] — 2026-12-16
+
+### Added
+- **Standard Operating Procedure** — `docs/SOP.md` and its printable copy `docs/SOP.pdf` (CPREC-AUS-SOP-001 v1.0): document control, roles and segregation of duties, 18 procedures (SOP-01…SOP-18), controls and KPIs, records and retention, 20 known limitations with compensating controls, and Annex forms A–J.
+- `scripts/build-sop-pdf.py` — optional Markdown-to-PDF builder for `docs/SOP.pdf` (Python + xhtml2pdf; not needed to run the app).
+- `scripts/serve.js` now serves `docs/*.pdf` alongside `docs/*.md`; the release ZIPs include the SOP and PDF.
+
+### Changed
+- **Documentation accuracy fixes** after a line-by-line audit against `app.js` and `server/src/server.js`: CSV exports are described as quoted UTF-8 with BOM and explicitly not formula-neutralised; the sign-in rate limit is 12 requests / 15 minutes / IP; the "Needs attention" panel lists low-stock items and near-expiry batches (out-of-stock is counted on the tile/tab only); the printed heading is a Tax invoice when a facility VAT number is saved; the "Unsynced records" tile is informational; expired batches cannot be written off in-app; requisition district line is fixed to Bhaktapur District in this release; no bill void/refund/edit; platform-admin **Save** couples plan/expiry with the status toggle.
+- Version markers bumped to 1.1.1 (`VERSION`, `package.json`, footer strings); service-worker cache `aushadhi-shell-v11` → `v12`.
+- README, User Manual, Administrator Guide and Installation Guide link the SOP; release notes list the new package contents.
+
 ## [1.1.0] — 2026-12-16
 
 ### Fixed
@@ -37,5 +49,6 @@ All notable changes to Aushadhi are documented here. The format follows [Keep a 
 - Hardened pilot release: facility onboarding, account blocking, licence expiry, role checks, 15-minute access tokens, offline grants, 409 snapshot conflicts, privacy-minimised Sheets mirror, production startup guard (PR #5).
 - Google Sheets reporting hardening (PR #4); administration controls and Apps Script workbook generation (PR #3); self-hosted PostgreSQL deployment stack, accounts API and offline-first PWA stock/billing app (PR #1, #2).
 
-[1.1.0]: https://github.com/cprec-nepal/Aushadhi-Software/compare/35f148a...HEAD
+[1.1.1]: https://github.com/cprec-nepal/Aushadhi-Software/compare/7374f81...HEAD
+[1.1.0]: https://github.com/cprec-nepal/Aushadhi-Software/compare/35f148a...7374f81
 [1.0.0]: https://github.com/cprec-nepal/Aushadhi-Software/commit/35f148a
